@@ -215,7 +215,7 @@ function setNav(name){
 }
 function topbar(title, extra=''){
   const homeBtn = title==='Home' ? '' : '<button class="btn" id="homeBtn">Home</button>';
-  return `<div class="topbar"><img class="logoTop" src="logo-elip.jpg" alt="ELIP TAGLIENTE - MOTORI ELETTRICI">
+  return `<div class="topbar"><span class="logoHome"><img src="logo-elip.jpg" alt="ELIP TAGLIENTE - MOTORI ELETTRICI"></span>
     <h1>${esc(title)}</h1>${extra}${homeBtn}
     <button class="btn orange" id="newBtn">Nuova scheda</button></div>`;
 }

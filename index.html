@@ -26,14 +26,14 @@ label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0
 /* layout */
 #appView{display:none;min-height:100dvh}
 .sidebar{position:fixed;inset:0 auto 0 0;width:228px;background:var(--navy2);color:#fff;padding:18px 14px;display:flex;flex-direction:column;gap:6px;z-index:30}
-.sidebar img{width:100%;background:#fff;border-radius:10px;padding:6px;margin-bottom:14px}
+.logoHome{position:relative;display:block;background:var(--bg);line-height:0}.logoHome img{display:block;width:100%;height:auto;mix-blend-mode:multiply}.logoHome::after{content:"";position:absolute;left:47.66%;top:58.75%;width:24.54%;height:4.75%;background:#fff;pointer-events:none}.sidebar .logoHome{width:100%;border-radius:10px;overflow:hidden;margin-bottom:14px}
 .navBtn{display:block;width:100%;text-align:left;background:transparent;border:0;color:#dbe6f5;padding:12px 13px;border-radius:10px;font-weight:700}
 .navBtn.active,.navBtn:hover{background:rgba(255,255,255,.14);color:#fff}
 .sidebar .spacer{flex:1}.sidebar .user{font-size:13px;color:#b9cbe4;word-break:break-all;padding:0 6px 8px}
 .main{margin-left:228px;padding:20px 22px 90px;max-width:1500px}
 .topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
 .topbar h1{margin:0;font-size:26px;color:var(--navy);flex:1;min-width:180px}
-.topbar img.logoTop{display:none}
+.topbar .logoHome{display:none}
 .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:18px}
 .tile{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px;text-align:left;box-shadow:0 2px 10px rgba(20,40,80,.06)}
 .tile .n{font-size:34px;font-weight:800;color:var(--navy);line-height:1.05}
@@ -84,7 +84,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:#f4f8ff}
 .bottomNav{display:none}
 @media(max-width:900px){
  .sidebar{display:none}.main{margin-left:0;padding:14px 12px 96px}
- .topbar img.logoTop{display:block;width:min(300px,72vw);margin:0 auto}
+ .topbar .logoHome{display:block;width:min(300px,72vw);margin:0 auto}
  .topbar{justify-content:center;text-align:center}.topbar h1{flex-basis:100%;text-align:center}
  .tiles{grid-template-columns:1fr 1fr}.schedaGrid{grid-template-columns:1fr}
  .grid2,.grid3,.grid4,.searchGrid{grid-template-columns:minmax(0,1fr)}
@@ -111,7 +111,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:#f4f8ff}
 
 <div id="appView">
   <aside class="sidebar">
-    <img src="logo-elip.jpg" alt="ELIP TAGLIENTE - MOTORI ELETTRICI">
+    <span class="logoHome"><img src="logo-elip.jpg" alt="ELIP TAGLIENTE - MOTORI ELETTRICI"></span>
     <button class="navBtn" data-nav="home">Home</button>
     <button class="navBtn" data-nav="ricerca">Ricerca</button>
     <button class="navBtn" data-nav="ocr">Ingresso OCR</button>
@@ -141,7 +141,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:#f4f8ff}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config-definitivo.js"></script>
-<script src="app-definitivo.js?v=4"></script>
+<script src="app-definitivo.js?v=5"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js').catch(function(){});}
 </script>
