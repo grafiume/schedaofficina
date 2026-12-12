@@ -1173,7 +1173,6 @@ async function boot(){
   session=s;
   if(!s){ $('#loginView').style.display='flex'; $('#appView').style.display='none'; return; }
   $('#loginView').style.display='none'; $('#appView').style.display='block';
-  $('#userEmail').textContent=s.user.email||'';
   restoreView();
   $('#main').innerHTML='<div class="card">Caricamento schede…</div>';
   try{ await loadData(); }

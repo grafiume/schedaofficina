@@ -29,7 +29,7 @@ label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0
 .logoHome{display:block;background:var(--bg);line-height:0}.logoHome img{display:block;width:100%;height:auto}.sidebar .logoHome{width:100%;border-radius:10px;overflow:hidden;margin-bottom:14px}
 .navBtn{display:block;width:100%;text-align:left;background:transparent;border:0;color:#dbe6f5;padding:12px 13px;border-radius:10px;font-weight:700}
 .navBtn.active,.navBtn:hover{background:rgba(255,255,255,.14);color:#fff}
-.sidebar .spacer{flex:1}.sidebar .user{font-size:13px;color:#b9cbe4;word-break:break-all;padding:0 6px 8px}
+.sidebar .spacer{flex:1}
 .main{margin-left:228px;padding:20px 22px 90px;max-width:1500px}
 .topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
 .topbar h1{margin:0;font-size:26px;color:var(--navy);flex:1;min-width:180px}
@@ -120,7 +120,6 @@ tr.row{cursor:pointer}tr.row:hover td{background:#f4f8ff}
     <button class="navBtn" data-nav="ocr">Ingresso OCR</button>
     <button class="navBtn" data-nav="avanzamento">Avanzamento lavori</button>
     <div class="spacer"></div>
-    <div class="user" id="userEmail"></div>
     <button class="navBtn" id="logoutBtn">Esci</button>
   </aside>
   <main class="main" id="main"></main>
@@ -144,7 +143,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:#f4f8ff}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config-definitivo.js"></script>
-<script src="app-definitivo.js?v=9"></script>
+<script src="app-definitivo.js?v=10"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js').catch(function(){});}
 </script>
