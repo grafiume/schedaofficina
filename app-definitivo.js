@@ -977,29 +977,168 @@ function openAvanzamento(id){
     finally{ $('#avSave').disabled=false; }
   };
 }
-function downloadPreventivo(r, rows){
-  const tot=phaseTotal(rows);
-  const html=`<!doctype html><html lang="it"><head><meta charset="utf-8">
-  <title>Preventivo ${esc(up(r.cliente))}</title>
-  <style>body{font-family:Arial,sans-serif;margin:40px;color:#17212e}
-  h1{color:#123a6d}table{width:100%;border-collapse:collapse}
-  td,th{border-bottom:1px solid #ccc;padding:8px;text-align:left}
-  .tot{text-align:right;font-size:20px;font-weight:bold;margin-top:18px}</style></head><body>
-  <h1>ELIP TAGLIENTE — MOTORI ELETTRICI</h1>
-  <h2>Preventivo</h2>
-  <p><b>Cliente:</b> ${esc(up(r.cliente))}<br>
-  <b>Telefono:</b> ${esc(up(r.telefono))}<br>
-  <b>Descrizione:</b> ${esc(up(r.descrizione))} ${esc(up(r.modello))}<br>
-  <b>Data:</b> ${esc(fmtDate(today()))}</p>
-  <table><thead><tr><th>COD</th><th>Descrizione</th></tr></thead><tbody>
-  ${rows.map(p=>`<tr><td><b>RIP${esc(p.code)}</b></td><td>${esc(p.description)}</td></tr>`).join('')}
-  </tbody></table>
-  <div class="tot">Totale: ${esc(money(tot))}</div>
-  </body></html>`;
+async function downloadPreventivo(r, rows){
+  const selected=rows.filter(p=>p.checked);
+  const tot=selected.length?phaseTotal(rows):(Number(r.importoConcordato)||0);
+  const iva=Math.round(tot*22)/100;
+  const totale=Math.round((tot+iva)*100)/100;
+  const fmt=v=>Number(v||0).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const cliente=up(r.cliente), telefono=up(r.telefono);
+  const descrizione=[up(r.descrizione),up(r.modello)].filter(Boolean).join(' ');
+  let logo=null;
+  try{
+    const res=await fetch('logo-elip.jpg');
+    if(res.ok) logo=new Uint8Array(await res.arrayBuffer());
+  }catch(e){}
+  const blob=buildPreventivoPdf({cliente,telefono,descrizione,selected,tot,iva,totale,fmt,logo,data:fmtDate(today())});
   const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));
-  a.download='preventivo-'+up(r.cliente).replace(/[^A-Z0-9]+/g,'-')+'.html';
-  a.click(); URL.revokeObjectURL(a.href);
+  a.href=URL.createObjectURL(blob);
+  a.download='preventivo-'+(cliente.replace(/[^A-Z0-9]+/g,'-')||'cliente')+'.pdf';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+}
+function buildPreventivoPdf(d){
+  const ops=[];
+  const num=v=>Number(v).toFixed(2).replace(/\.?0+$/,'');
+  const txt=s=>String(s??'').replace(/€/g,'EUR').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-')
+    .replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)')
+    .replace(/[^\x20-\x7E]/g,c=>'\\'+c.charCodeAt(0).toString(8).padStart(3,'0'));
+  const text=(s,x,y,size=9,bold=false,align='left')=>{
+    s=String(s??''); if(!s) return;
+    let tx=x; const w=s.length*size*(bold?0.58:0.52);
+    if(align==='center') tx=x-w/2; if(align==='right') tx=x-w;
+    ops.push(`BT /${bold?'F2':'F1'} ${size} Tf 0 0 0 rg ${num(tx)} ${num(y)} Td (${txt(s)}) Tj ET`);
+  };
+  const line=(x1,y1,x2,y2,w=0.7)=>ops.push(`${w} w 0 0 0 RG ${num(x1)} ${num(y1)} m ${num(x2)} ${num(y2)} l S`);
+  const rect=(x,y,w,h,fill=null,r=0)=>{
+    if(fill) ops.push(`${fill} rg`);
+    ops.push('0 0 0 RG 0.8 w');
+    if(r>0){
+      const k=r*0.5523;
+      ops.push(`${num(x+r)} ${num(y)} m ${num(x+w-r)} ${num(y)} l ${num(x+w-r+k)} ${num(y)} ${num(x+w)} ${num(y+r-k)} ${num(x+w)} ${num(y+r)} c ${num(x+w)} ${num(y+h-r)} l ${num(x+w)} ${num(y+h-r+k)} ${num(x+w-r+k)} ${num(y+h)} ${num(x+w-r)} ${num(y+h)} c ${num(x+r)} ${num(y+h)} l ${num(x+r-k)} ${num(y+h)} ${num(x)} ${num(y+h-r+k)} ${num(x)} ${num(y+h-r)} c ${num(x)} ${num(y+r)} l ${num(x)} ${num(y+r-k)} ${num(x+r-k)} ${num(y)} ${num(x+r)} ${num(y)} c ${fill?'B':'S'}`);
+    }else ops.push(`${num(x)} ${num(y)} ${num(w)} ${num(h)} re ${fill?'B':'S'}`);
+  };
+  const cell=(x,y,w,h,label,value='',fill=null,vsize=10,bold=false,align='center')=>{
+    rect(x,y,w,h,fill,4);
+    if(label) text(label,x+3,y+h-8,5.2,false);
+    if(value) text(value,align==='center'?x+w/2:x+5,y+6,vsize,bold,align);
+  };
+  const wrap=(s,max)=>{
+    const words=String(s||'').split(/\s+/).filter(Boolean), out=[]; let cur='';
+    for(const w of words){
+      if((cur+' '+w).trim().length>max && cur){ out.push(cur); cur=w; }
+      else cur=(cur+' '+w).trim();
+      while(cur.length>max){ out.push(cur.slice(0,max)); cur=cur.slice(max); }
+    }
+    if(cur) out.push(cur);
+    return out.length?out:[''];
+  };
+  const TEAL='0.85 0.93 0.92';
+  /* intestazione */
+  if(d.logo) ops.push(`q 258 0 0 57 26 746 cm /Im1 Do Q`);
+  else { text('ELIP TAGLIENTE',28,775,24,true); text('MOTORI ELETTRICI',28,755,11,true); }
+  text('Elip Tagliente Srl',28,736,8.5,true);
+  text('Via Conchia, 54/E - 70043 Monopoli (BA)',28,726,7.5);
+  text('Tel. 080.777.090 Fax 080.887.67.56',28,717,7.5);
+  text('e-mail: info@eliptagliente.it Pec: eliptagliente@pec.it',28,708,7.5);
+  text('Sdi:M5UXCR1 Internet: www.eliptagliente.it',28,699,7.5);
+  text('C.F./P.Iva 04386020723 Reg. imprese BA-04386020723',28,690,7.5);
+  rect(318,700,249,105,null,7);
+  text('SPETT.LE',326,794,6.5);
+  wrap(d.cliente,34).slice(0,3).forEach((l,i)=>text(l,330,762-i*22,11.5));
+  /* dati documento */
+  let x=28;
+  const row1=[[68,'COD.CLIENTE',''],[34,'IVA',''],[43,'ZONA',''],[43,'AGENTE',''],[34,'CATEG.',''],[82,'PARTITA IVA',''],[82,'NUMERO DOCUMENTO','',TEAL],[72,'DATA DOCUMENTO',d.data,TEAL],[53,'PAG.','1']];
+  // larghezze corrette per chiudere a 567
+  row1[6][0]=78; row1[7][0]=58; row1[8][0]=28;
+  for(const [w,l,v,f] of row1){ cell(x,655,w,27,l,v,f||null,10); x+=w; }
+  cell(28,628,276,27,'CONDIZIONI DI PAGAMENTO','');
+  cell(304,628,263,27,"BANCA D'APPOGGIO",'');
+  cell(28,601,140,27,'TELEFONO',d.telefono,null,10,false,'left');
+  cell(168,601,164,27,'CODICE FISCALE','');
+  cell(332,601,70,27,'VALUTA','Euro',null,10,false,'left');
+  cell(402,601,165,27,'TIPO DOCUMENTO','PREVENTIVO',TEAL,11,false,'left');
+  /* righe */
+  const cols=[72,205,18,58,64,24,24,52,22];
+  const heads=['CODICE ARTICOLO','D E S C R I Z I O N E','U.M.',"QUANTITA'",'PREZZO UNITARIO','SC.1%','SC.2%','IMPORTO NETTO','IVA'];
+  rect(28,208,539,390,null,6);
+  x=28;
+  cols.forEach((w,i)=>{
+    if(i>0) line(x,208,x,598,0.6);
+    text(heads[i],x+w/2,585,heads[i].length>12?5.7:7,false,'center');
+    x+=w;
+  });
+  line(28,578,567,578,0.6);
+  const colX=[28,100,305,323,381,445,469,493,545];
+  let y=562;
+  const drawRow=(code,desc,price)=>{
+    const lines=wrap(desc,38);
+    if(code) text(code,30,y,8.5,true);
+    lines.forEach((l,i)=>text(l,104,y-i*11,8.5,true));
+    text('NR',307,y,8.5,true);
+    text('1,000',378,y,8.5,true,'right');
+    if(price!==null && price!==undefined){
+      text(d.fmt(price),442,y,8.5,true,'right');
+      text(d.fmt(price),542,y,8.5,true,'right');
+    }
+    text('22',556,y,8.5,true,'center');
+    y-=Math.max(15,lines.length*11+4);
+  };
+  drawRow('',d.descrizione,d.tot);
+  for(const p of d.selected) drawRow('RIP'+p.code,String(p.description||'').toUpperCase(),null);
+  /* totali */
+  rect(28,98,177,104,null,6);
+  line(118,98,118,202,0.6); line(145,98,145,202,0.6);
+  text('IMPONIBILE',73,193,5.5,false,'center');
+  text('AL.IVA',131,193,5.5,false,'center');
+  text('IMPORTO IVA',175,193,5.5,false,'center');
+  text(d.fmt(d.tot),112,164,11,false,'right');
+  text('22',131,164,10,false,'center');
+  text(d.fmt(d.iva),199,164,11,false,'right');
+  text(d.fmt(d.tot),112,108,11,false,'right');
+  text('TOT',131,108,9,false,'center');
+  text(d.fmt(d.iva),199,108,11,false,'right');
+  cell(210,160,105,42,'TOTALE MERCE',d.fmt(d.tot),null,11);
+  cell(315,160,58,42,'% SCONTO','');
+  cell(373,160,82,42,'IMPORTO SCONTO','');
+  cell(455,160,112,42,'NETTO MERCE',d.fmt(d.tot),null,11);
+  cell(210,130,58,30,'BOLLI','');
+  cell(268,130,58,30,'SPESE INCASSO','');
+  cell(326,130,58,30,'','');
+  cell(384,130,82,30,'ABBUONO','');
+  cell(466,130,101,30,'ACCONTO','');
+  rect(210,98,178,32,TEAL,5);
+  text('TOTALE A PAGARE',299,121,6,true,'center');
+  text('EUR',222,106,10); text(d.fmt(d.totale),372,106,12,true,'right');
+  rect(389,98,178,32,TEAL,5);
+  text('TOTALE FATTURA',478,121,6,true,'center');
+  text('EUR',401,106,10); text(d.fmt(d.totale),551,106,12,true,'right');
+  rect(28,58,539,38,null,6); text('SCADENZE',32,88,5.5);
+  rect(28,34,539,24,null,5); text('NOTE',32,50,5.5);
+  text('Firma (per uso interno)',28,18,7.5); line(112,18,300,18,0.5);
+  text('Firma per accettazione merci',306,18,7.5); line(408,18,567,18,0.5);
+  const content=ops.join('\n');
+  const enc=new TextEncoder();
+  const parts=[]; const offsets=[]; let len=0;
+  const push=b=>{ const u=typeof b==='string'?enc.encode(b):b; parts.push(u); len+=u.length; };
+  const obj=(n,body)=>{ offsets[n]=len; push(`${n} 0 obj\n`); if(typeof body==='string') push(body); else body(); push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> ${d.logo?'/XObject << /Im1 7 0 R >>':''} >> /Contents 4 0 R >>`);
+  obj(4,()=>{ push(`<< /Length ${enc.encode(content).length} >>\nstream\n`); push(content); push('\nendstream'); });
+  obj(5,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  obj(6,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  let count=7;
+  if(d.logo){
+    obj(7,()=>{ push(`<< /Type /XObject /Subtype /Image /Width 1536 /Height 337 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${d.logo.length} >>\nstream\n`); push(d.logo); push('\nendstream'); });
+    count=8;
+  }
+  const xref=len;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for(let i=1;i<count;i++) push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+  push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
 }
 
 /* ---------- navigazione e avvio ---------- */
