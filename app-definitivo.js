@@ -226,13 +226,13 @@ function renderHome(){
   for(const s of STATI) counts[s]=records.filter(r=>r.statoPratica===s).length;
   const list = view.filter ? records.filter(r=>r.statoPratica===view.filter) : records;
   const pg = paginate(list, view.page);
-  $('#main').innerHTML = topbar('Home') + `
+  $('#main').innerHTML = topbar('Home', '<button class="btn" id="homeSearchBtn">Ricerca</button>') + `
     <div class="tiles">
       <button class="tile" data-tile=""><div class="n">${counts.totale}</div><div class="t">Totale schede</div></button>
       ${STATI.map(s=>`<button class="tile" data-tile="${esc(s)}"><div class="n">${counts[s]}</div><div class="t">${esc(s)}</div></button>`).join('')}
     </div>
     ${tableHtml(pg.items)}${pagerHtml(pg)}`;
-  bindTopbar(); bindRows($('#main'));
+  bindTopbar(); bindRows($('#main')); const hs=$('#homeSearchBtn'); if(hs) hs.onclick=()=>navigate('ricerca');
   $$('[data-tile]').forEach(t=>t.onclick=()=>{ searchState={q:'',cassetto:'',note:'',tech:{},applied:true,page:1,stato:t.dataset.tile}; renderRicerca(); });
   const more=$('#moreBtn'); if(more) more.onclick=()=>{ view.page++; renderHome(); };
 }
