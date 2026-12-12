@@ -214,11 +214,15 @@ function setNav(name){
   $$('[data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===name));
 }
 function topbar(title, extra=''){
+  const homeBtn = title==='Home' ? '' : '<button class="btn" id="homeBtn">Home</button>';
   return `<div class="topbar"><img class="logoTop" src="logo-elip.jpg" alt="ELIP TAGLIENTE - MOTORI ELETTRICI">
-    <h1>${esc(title)}</h1>${extra}
+    <h1>${esc(title)}</h1>${extra}${homeBtn}
     <button class="btn orange" id="newBtn">Nuova scheda</button></div>`;
 }
-function bindTopbar(){ const b=$('#newBtn'); if(b) b.onclick=()=>openScheda(null); }
+function bindTopbar(){
+  const b=$('#newBtn'); if(b) b.onclick=()=>openScheda(null);
+  const h=$('#homeBtn'); if(h) h.onclick=()=>navigate('home');
+}
 
 function renderHome(){
   view={name:'home',filter:view.filter||'',page:view.page||1}; saveView(); setNav('home');
