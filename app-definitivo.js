@@ -1086,6 +1086,9 @@ function buildPreventivoPdf(d){
   };
   drawRow('',d.descrizione,d.tot);
   for(const p of d.selected) drawRow('RIP'+p.code,String(p.description||'').toUpperCase(),null);
+  y-=4;
+  text('TEMPI DI CONSEGNA 12/15 GG.LAV.',104,y,8.5,true);
+  y-=15;
   /* totali */
   rect(28,98,177,104,null,6);
   line(118,98,118,202,0.6); line(145,98,145,202,0.6);
