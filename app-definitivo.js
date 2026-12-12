@@ -151,7 +151,9 @@ function bindPhotoClicks(root){
       ev.stopPropagation();
       const r = recById(img.dataset.photo);
       const photos = r ? await listPhotos(r) : [];
-      openViewer(photos.length?photos[0].url:img.src);
+      const urls = photos.length ? photos.map(p=>p.url) : [img.src];
+      const idx = Math.max(0, urls.indexOf(img.src));
+      openViewer(urls[idx], false, urls, idx);
     });
   }
 }
@@ -161,6 +163,26 @@ const viewerPointers=new Map();
 let viewerPinchDist=0, viewerPinchScale=1, viewerLastMid=null;
 let viewerDownAt=0, viewerDownX=0, viewerDownY=0, viewerMoved=false;
 let viewerLastTapAt=0, viewerLastToggleAt=0;
+let viewerPhotos=[], viewerIndex=0;
+function updateViewerNav(){
+  const multi=viewerPhotos.length>1;
+  $('#viewerPrev').classList.toggle('show',multi);
+  $('#viewerNext').classList.toggle('show',multi);
+  const c=$('#viewerCount');
+  c.classList.toggle('show',multi);
+  c.textContent=multi ? (viewerIndex+1)+'/'+viewerPhotos.length : '';
+}
+function showViewerPhoto(i){
+  if(!viewerPhotos.length) return;
+  viewerIndex=((i%viewerPhotos.length)+viewerPhotos.length)%viewerPhotos.length;
+  const img=$('#viewerImg');
+  img.onload=()=>fitViewerStage();
+  img.src=viewerPhotos[viewerIndex];
+  updateViewerNav();
+  fitViewerStage();
+  resetViewerTransform();
+}
+function viewerStep(d){ if(viewerPhotos.length>1) showViewerPhoto(viewerIndex+d); }
 function applyViewerTransform(){
   const stage=$('#viewerStage'), img=$('#viewerImg');
   if(!stage || !img) return;
@@ -188,14 +210,13 @@ function fitViewerStage(){
   stage.style.height=height+'px';
   applyViewerTransform();
 }
-function openViewer(url, full=false){
-  const v=$('#viewer'), img=$('#viewerImg');
-  img.onload=()=>fitViewerStage();
-  img.src=url;
+function openViewer(url, full=false, urls=null, index=0){
+  const v=$('#viewer');
+  viewerPhotos=(urls && urls.length) ? urls.slice() : [url];
+  viewerIndex=Math.max(0,Math.min(index||0,viewerPhotos.length-1));
   v.classList.toggle('full', !!full);
   v.classList.add('open');
-  fitViewerStage();
-  resetViewerTransform();
+  showViewerPhoto(viewerIndex);
 }
 function closeViewer(){
   $('#viewer').classList.remove('open','full');
@@ -211,17 +232,25 @@ function toggleViewerFull(){
   resetViewerTransform();
 }
 window.addEventListener('resize',()=>{ if($('#viewer').classList.contains('open')) fitViewerStage(); });
-function bindPreviewViewer(img){
+function bindPreviewViewer(img, urls=null, index=0){
   if(!img) return;
-  img.onclick=ev=>{ ev.stopPropagation(); openViewer(img.src); };
-  img.ondblclick=ev=>{ ev.stopPropagation(); openViewer(img.src,true); };
+  img.onclick=ev=>{ ev.stopPropagation(); openViewer(img.src,false,urls,index); };
+  img.ondblclick=ev=>{ ev.stopPropagation(); openViewer(img.src,true,urls,index); };
 }
 $('#viewerClose').onclick=ev=>{ ev.stopPropagation(); closeViewer(); };
 $('#viewerPlus').onclick=ev=>{ ev.stopPropagation(); setViewerScale(viewerScale+0.25); };
 $('#viewerMinus').onclick=ev=>{ ev.stopPropagation(); setViewerScale(viewerScale-0.25); };
-for(const id of ['#viewerClose','#viewerPlus','#viewerMinus']){
+$('#viewerPrev').onclick=ev=>{ ev.stopPropagation(); viewerStep(-1); };
+$('#viewerNext').onclick=ev=>{ ev.stopPropagation(); viewerStep(1); };
+for(const id of ['#viewerClose','#viewerPlus','#viewerMinus','#viewerPrev','#viewerNext']){
   $(id).addEventListener('pointerdown',ev=>ev.stopPropagation());
 }
+document.addEventListener('keydown',ev=>{
+  if(!$('#viewer').classList.contains('open')) return;
+  if(ev.key==='ArrowLeft'){ ev.preventDefault(); viewerStep(-1); }
+  else if(ev.key==='ArrowRight'){ ev.preventDefault(); viewerStep(1); }
+  else if(ev.key==='Escape'){ ev.preventDefault(); closeViewer(); }
+});
 $('#viewer').addEventListener('click',e=>{ if(e.target.id==='viewer') closeViewer(); });
 $('#viewerStage').addEventListener('dblclick',ev=>{ ev.preventDefault(); toggleViewerFull(); });
 $('#viewerStage').addEventListener('wheel',ev=>{
@@ -269,6 +298,14 @@ function viewerPointerEnd(ev){
   const wasSingle=viewerPointers.size===1;
   viewerPointers.delete(ev.pointerId);
   if(viewerPointers.size<2){ viewerPinchDist=0; viewerLastMid=null; }
+  if(wasSingle && viewerPhotos.length>1 && viewerScale<=1){
+    const dx=ev.clientX-viewerDownX, dy=ev.clientY-viewerDownY;
+    if(Math.abs(dx)>60 && Math.abs(dx)>Math.abs(dy)*1.5){
+      viewerLastTapAt=0;
+      viewerStep(dx<0?1:-1);
+      return;
+    }
+  }
   if(wasSingle && !viewerMoved && Date.now()-viewerDownAt<350){
     const now=Date.now();
     if(now-viewerLastTapAt<380){ viewerLastTapAt=0; toggleViewerFull(); }
@@ -511,8 +548,9 @@ async function renderThumbs(r){
   const existing = r ? await listPhotos(r) : [];
   const pending = pendingPhotos.map(f=>({url:URL.createObjectURL(f), pending:true, file:f}));
   const all=[...existing, ...pending];
+  const urls=all.map(p=>p.url);
   box.innerHTML = all.length ? `<img id="mainPreview" src="${esc(all[0].url)}" alt="">` : '';
-  bindPreviewViewer($('#mainPreview'));
+  bindPreviewViewer($('#mainPreview'), urls, 0);
   thumbs.innerHTML = all.map((p,i)=>`
     <div class="thumbItem ${i===0?'main':''}">
       <img src="${esc(p.url)}" data-thumb-idx="${i}" alt="">
@@ -525,13 +563,14 @@ async function renderThumbs(r){
   $$('[data-thumb-idx]',thumbs).forEach(img=>{
     img.onclick=ev=>{
       ev.stopPropagation();
-      const p=all[Number(img.dataset.thumbIdx)];
+      const idx=Number(img.dataset.thumbIdx);
+      const p=all[idx];
       box.innerHTML=`<img id="mainPreview" src="${esc(p.url)}" alt="">`;
-      bindPreviewViewer($('#mainPreview'));
-      $$('.thumbItem',thumbs).forEach((t,j)=>t.classList.toggle('main',j===Number(img.dataset.thumbIdx)));
-      openViewer(p.url);
+      bindPreviewViewer($('#mainPreview'), urls, idx);
+      $$('.thumbItem',thumbs).forEach((t,j)=>t.classList.toggle('main',j===idx));
+      openViewer(p.url,false,urls,idx);
     };
-    img.ondblclick=ev=>{ ev.stopPropagation(); openViewer(all[Number(img.dataset.thumbIdx)].url,true); };
+    img.ondblclick=ev=>{ ev.stopPropagation(); const idx=Number(img.dataset.thumbIdx); openViewer(all[idx].url,true,urls,idx); };
   });
   $$('[data-main]',thumbs).forEach(b=>b.onclick=async()=>{
     const url=publicUrl(b.dataset.main);
