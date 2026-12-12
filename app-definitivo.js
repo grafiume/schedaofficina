@@ -155,18 +155,128 @@ function bindPhotoClicks(root){
     });
   }
 }
-/* viewer centrale, doppio clic pagina intera, zoom */
-let viewerScale=1;
-function openViewer(url){
-  const v=$('#viewer'), img=$('#viewerImg');
-  img.src=url; viewerScale=1; img.style.transform='scale(1)';
-  v.classList.remove('full'); v.classList.add('open');
+/* viewer centrale, doppio clic/tocco pagina intera, zoom con controlli sempre sopra */
+let viewerScale=1, viewerX=0, viewerY=0;
+const viewerPointers=new Map();
+let viewerPinchDist=0, viewerPinchScale=1, viewerLastMid=null;
+let viewerDownAt=0, viewerDownX=0, viewerDownY=0, viewerMoved=false;
+let viewerLastTapAt=0, viewerLastToggleAt=0;
+function applyViewerTransform(){
+  const stage=$('#viewerStage'), img=$('#viewerImg');
+  if(!stage || !img) return;
+  if(viewerScale<=1){ viewerX=0; viewerY=0; }
+  else{
+    const maxX=Math.max(0,(img.offsetWidth*viewerScale-stage.clientWidth)/2);
+    const maxY=Math.max(0,(img.offsetHeight*viewerScale-stage.clientHeight)/2);
+    viewerX=Math.max(-maxX,Math.min(maxX,viewerX));
+    viewerY=Math.max(-maxY,Math.min(maxY,viewerY));
+  }
+  img.style.transform=`translate(${viewerX}px,${viewerY}px) scale(${viewerScale})`;
 }
-$('#viewerClose').onclick=()=>{ $('#viewer').classList.remove('open','full'); };
-$('#viewer').addEventListener('click',e=>{ if(e.target.id==='viewer') $('#viewer').classList.remove('open','full'); });
-$('#viewerImg').addEventListener('dblclick',()=>{ $('#viewer').classList.toggle('full'); });
-$('#viewerPlus').onclick=()=>{ viewerScale=Math.min(4,viewerScale+0.25); $('#viewerImg').style.transform=`scale(${viewerScale})`; };
-$('#viewerMinus').onclick=()=>{ viewerScale=Math.max(0.5,viewerScale-0.25); $('#viewerImg').style.transform=`scale(${viewerScale})`; };
+function resetViewerTransform(){ viewerScale=1; viewerX=0; viewerY=0; applyViewerTransform(); }
+function setViewerScale(next){
+  viewerScale=Math.max(0.5,Math.min(4,next));
+  applyViewerTransform();
+}
+function fitViewerStage(){
+  const v=$('#viewer'), stage=$('#viewerStage'), img=$('#viewerImg');
+  if(!v || !stage || !img || v.classList.contains('full')) return;
+  const box=stage.parentElement;
+  const width=box ? box.clientWidth : stage.clientWidth;
+  const ratio=(img.naturalWidth && img.naturalHeight) ? img.naturalWidth/img.naturalHeight : 4/3;
+  const height=Math.max(260,Math.min(window.innerHeight*0.92,width/ratio));
+  stage.style.height=height+'px';
+  applyViewerTransform();
+}
+function openViewer(url, full=false){
+  const v=$('#viewer'), img=$('#viewerImg');
+  img.onload=()=>fitViewerStage();
+  img.src=url;
+  v.classList.toggle('full', !!full);
+  v.classList.add('open');
+  fitViewerStage();
+  resetViewerTransform();
+}
+function closeViewer(){
+  $('#viewer').classList.remove('open','full');
+  viewerPointers.clear();
+  resetViewerTransform();
+}
+function toggleViewerFull(){
+  const now=Date.now();
+  if(now-viewerLastToggleAt<400) return;
+  viewerLastToggleAt=now;
+  $('#viewer').classList.toggle('full');
+  fitViewerStage();
+  resetViewerTransform();
+}
+window.addEventListener('resize',()=>{ if($('#viewer').classList.contains('open')) fitViewerStage(); });
+function bindPreviewViewer(img){
+  if(!img) return;
+  img.onclick=ev=>{ ev.stopPropagation(); openViewer(img.src); };
+  img.ondblclick=ev=>{ ev.stopPropagation(); openViewer(img.src,true); };
+}
+$('#viewerClose').onclick=ev=>{ ev.stopPropagation(); closeViewer(); };
+$('#viewerPlus').onclick=ev=>{ ev.stopPropagation(); setViewerScale(viewerScale+0.25); };
+$('#viewerMinus').onclick=ev=>{ ev.stopPropagation(); setViewerScale(viewerScale-0.25); };
+for(const id of ['#viewerClose','#viewerPlus','#viewerMinus']){
+  $(id).addEventListener('pointerdown',ev=>ev.stopPropagation());
+}
+$('#viewer').addEventListener('click',e=>{ if(e.target.id==='viewer') closeViewer(); });
+$('#viewerStage').addEventListener('dblclick',ev=>{ ev.preventDefault(); toggleViewerFull(); });
+$('#viewerStage').addEventListener('wheel',ev=>{
+  ev.preventDefault();
+  setViewerScale(viewerScale+(ev.deltaY<0?0.2:-0.2));
+},{passive:false});
+$('#viewerImg').addEventListener('dragstart',ev=>ev.preventDefault());
+$('#viewerStage').addEventListener('pointerdown',ev=>{
+  ev.preventDefault();
+  const stage=$('#viewerStage');
+  stage.setPointerCapture(ev.pointerId);
+  viewerPointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(viewerPointers.size===1){
+    viewerDownAt=Date.now(); viewerDownX=ev.clientX; viewerDownY=ev.clientY; viewerMoved=false;
+  }
+  if(viewerPointers.size===2){
+    const p=[...viewerPointers.values()];
+    viewerPinchDist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    viewerPinchScale=viewerScale;
+    viewerLastMid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+    viewerMoved=true;
+  }
+});
+$('#viewerStage').addEventListener('pointermove',ev=>{
+  if(!viewerPointers.has(ev.pointerId)) return;
+  ev.preventDefault();
+  const prev=viewerPointers.get(ev.pointerId);
+  viewerPointers.set(ev.pointerId,{x:ev.clientX,y:ev.clientY});
+  if(Math.hypot(ev.clientX-viewerDownX,ev.clientY-viewerDownY)>8) viewerMoved=true;
+  if(viewerPointers.size===1 && viewerScale>1){
+    viewerX+=ev.clientX-prev.x;
+    viewerY+=ev.clientY-prev.y;
+    applyViewerTransform();
+  }else if(viewerPointers.size===2){
+    const p=[...viewerPointers.values()];
+    const dist=Math.hypot(p[0].x-p[1].x,p[0].y-p[1].y);
+    const mid={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+    if(viewerPinchDist>0) viewerScale=Math.max(0.5,Math.min(4,viewerPinchScale*dist/viewerPinchDist));
+    if(viewerLastMid){ viewerX+=mid.x-viewerLastMid.x; viewerY+=mid.y-viewerLastMid.y; }
+    viewerLastMid=mid;
+    applyViewerTransform();
+  }
+});
+function viewerPointerEnd(ev){
+  const wasSingle=viewerPointers.size===1;
+  viewerPointers.delete(ev.pointerId);
+  if(viewerPointers.size<2){ viewerPinchDist=0; viewerLastMid=null; }
+  if(wasSingle && !viewerMoved && Date.now()-viewerDownAt<350){
+    const now=Date.now();
+    if(now-viewerLastTapAt<380){ viewerLastTapAt=0; toggleViewerFull(); }
+    else viewerLastTapAt=now;
+  }
+}
+$('#viewerStage').addEventListener('pointerup',viewerPointerEnd);
+$('#viewerStage').addEventListener('pointercancel',viewerPointerEnd);
 
 /* ---------- tabelle Home/Ricerca ---------- */
 function tableHtml(list){
@@ -402,8 +512,7 @@ async function renderThumbs(r){
   const pending = pendingPhotos.map(f=>({url:URL.createObjectURL(f), pending:true, file:f}));
   const all=[...existing, ...pending];
   box.innerHTML = all.length ? `<img id="mainPreview" src="${esc(all[0].url)}" alt="">` : '';
-  const mp=$('#mainPreview');
-  if(mp){ mp.onclick=()=>openViewer(mp.src); mp.ondblclick=()=>{ openViewer(mp.src); $('#viewer').classList.add('full'); }; }
+  bindPreviewViewer($('#mainPreview'));
   thumbs.innerHTML = all.map((p,i)=>`
     <div class="thumbItem ${i===0?'main':''}">
       <img src="${esc(p.url)}" data-thumb-idx="${i}" alt="">
@@ -413,12 +522,16 @@ async function renderThumbs(r){
         :`<button type="button" data-delpending="${i-existing.length}">Rimuovi</button>`}
       </div>
     </div>`).join('');
-  $$('[data-thumb-idx]',thumbs).forEach(img=>img.onclick=()=>{
-    const p=all[Number(img.dataset.thumbIdx)];
-    box.innerHTML=`<img id="mainPreview" src="${esc(p.url)}" alt="">`;
-    const m=$('#mainPreview'); m.onclick=()=>openViewer(m.src);
-    m.ondblclick=()=>{ openViewer(m.src); $('#viewer').classList.add('full'); };
-    $$('.thumbItem',thumbs).forEach((t,j)=>t.classList.toggle('main',j===Number(img.dataset.thumbIdx)));
+  $$('[data-thumb-idx]',thumbs).forEach(img=>{
+    img.onclick=ev=>{
+      ev.stopPropagation();
+      const p=all[Number(img.dataset.thumbIdx)];
+      box.innerHTML=`<img id="mainPreview" src="${esc(p.url)}" alt="">`;
+      bindPreviewViewer($('#mainPreview'));
+      $$('.thumbItem',thumbs).forEach((t,j)=>t.classList.toggle('main',j===Number(img.dataset.thumbIdx)));
+      openViewer(p.url);
+    };
+    img.ondblclick=ev=>{ ev.stopPropagation(); openViewer(all[Number(img.dataset.thumbIdx)].url,true); };
   });
   $$('[data-main]',thumbs).forEach(b=>b.onclick=async()=>{
     const url=publicUrl(b.dataset.main);
@@ -643,9 +756,11 @@ function renderOcr(){
   let docFile=null, partFile=null;
   $('#ocrDoc').onchange=e=>{ docFile=e.target.files[0]||null;
     $('#ocrRead').disabled=!docFile;
-    if(docFile) $('#ocrDocPrev').innerHTML=`<img src="${URL.createObjectURL(docFile)}" alt="">`; };
+    if(docFile){ $('#ocrDocPrev').innerHTML=`<img src="${URL.createObjectURL(docFile)}" alt="">`;
+      bindPreviewViewer($('#ocrDocPrev img')); } };
   $('#ocrPart').onchange=e=>{ partFile=e.target.files[0]||null;
-    if(partFile) $('#ocrPartPrev').innerHTML=`<img src="${URL.createObjectURL(partFile)}" alt="">`; };
+    if(partFile){ $('#ocrPartPrev').innerHTML=`<img src="${URL.createObjectURL(partFile)}" alt="">`;
+      bindPreviewViewer($('#ocrPartPrev img')); } };
   $('#ocrRead').onclick=async()=>{
     const msg=$('#ocrMsg'); msg.className=''; msg.textContent='Lettura documento…';
     $('#ocrRead').disabled=true;
