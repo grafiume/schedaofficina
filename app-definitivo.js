@@ -384,7 +384,7 @@ function renderHome(){
     </div>
     ${tableHtml(pg.items)}${pagerHtml(pg)}`;
   bindTopbar(); bindRows($('#main')); const hs=$('#homeSearchBtn'); if(hs) hs.onclick=()=>navigate('ricerca');
-  $$('[data-tile]').forEach(t=>t.onclick=()=>{ searchState={q:'',cassetto:'',note:'',tech:{},applied:true,page:1,stato:t.dataset.tile}; renderRicerca(); });
+  $$('[data-tile]').forEach(t=>t.onclick=()=>{ searchState={q:'',cassetto:'',note:'',tech:{},applied:true,page:1,stato:t.dataset.tile}; renderRicerca(true); });
   const more=$('#moreBtn'); if(more) more.onclick=()=>{ view.page++; renderHome(); };
 }
 
@@ -408,7 +408,8 @@ function searchRecords(){
     return true;
   });
 }
-function renderRicerca(){
+function renderRicerca(keep){
+  if(!keep) searchState={q:'',cassetto:'',note:'',tech:{},applied:false,page:1};
   view={name:'ricerca'}; saveView(); setNav('ricerca');
   const s=searchState;
   const hasQuery = s.applied || s.q || s.cassetto || s.note || s.stato || Object.values(s.tech).some(v=>v);
@@ -448,9 +449,9 @@ function renderRicerca(){
     bindRows(box);
     const more=$('#moreBtn',box); if(more) more.onclick=()=>{ s.page=(s.page||1)+1; updateResults(); };
   };
-  $('#sApply').onclick=()=>{ read(); renderRicerca(); };
+  $('#sApply').onclick=()=>{ read(); renderRicerca(true); };
   for(const id of ['sQ','sCassetto','sNote']) $('#'+id).addEventListener('input',()=>{ read(); updateResults(); });
-  $('#sReset').onclick=()=>{ searchState={q:'',cassetto:'',note:'',tech:{},applied:false,page:1}; renderRicerca(); };
+  $('#sReset').onclick=()=>{ searchState={q:'',cassetto:'',note:'',tech:{},applied:false,page:1}; renderRicerca(true); };
   const more=$('#moreBtn'); if(more) more.onclick=()=>{ s.page=(s.page||1)+1; updateResults(); };
 }
 
