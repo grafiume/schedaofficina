@@ -534,6 +534,11 @@ async function openScheda(id){
   <form id="schedaForm"><div class="schedaGrid">
     <div>
       <div class="card"><h2>Dati scheda e cliente</h2>
+        <div class="field" style="position:relative"><label style="color:var(--red)">Nome / Ragione sociale *</label><input id="f_cliente" value="${esc(up(val('cliente')))}" required autocomplete="off"><div class="suggestBox" id="clienteSuggest" hidden></div></div>
+        <div class="grid2">
+          <div class="field"><label>Telefono</label><input id="f_telefono" value="${esc(up(val('telefono')))}"><a class="callLink" id="f_chiama" href="#" hidden>Chiama</a></div>
+          <div class="field"><label>Email</label><input id="f_email" value="${esc(up(val('email')))}"></div>
+        </div>
         <div class="field"><label>Descrizione *</label><input id="f_descrizione" value="${esc(up(val('descrizione')))}" required></div>
         <div class="field"><label>Modello</label><input id="f_modello" value="${esc(up(val('modello')))}"></div>
         <div class="grid2">
@@ -551,11 +556,6 @@ async function openScheda(id){
         </div>
         <div class="field"><label>Note</label><textarea id="f_note" rows="5">${esc(up(val('note')))}</textarea></div>
         <div class="field"><label>Documento Trasporto — Numero / riferimento DDT</label><input id="f_docTrasporto" value="${esc(up(val('docTrasporto')))}"></div>
-        <div class="field" style="position:relative"><label style="color:var(--red)">Nome / Ragione sociale *</label><input id="f_cliente" value="${esc(up(val('cliente')))}" required autocomplete="off"><div class="suggestBox" id="clienteSuggest" hidden></div></div>
-        <div class="grid2">
-          <div class="field"><label>Telefono</label><input id="f_telefono" value="${esc(up(val('telefono')))}"><a class="callLink" id="f_chiama" href="#" hidden>Chiama</a></div>
-          <div class="field"><label>Email</label><input id="f_email" value="${esc(up(val('email')))}"></div>
-        </div>
       </div>
       <div class="card importoBox"><h2>Importo concordato (€)${imp!==null?'<span class="pBadge">P</span>':''}</h2>
         <input id="f_importo" inputmode="decimal" value="${imp===null?'':String(imp).replace('.',',')}" ${locked?'disabled':''}>
