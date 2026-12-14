@@ -566,9 +566,6 @@ async function openScheda(id){
         </div>
         <div class="field"><label>Note</label><textarea id="f_note" rows="5">${esc(up(val('note')))}</textarea></div>
       </div>
-      <div class="card importoBox"><h2>Importo concordato (€)${imp!==null?'<span class="pBadge">P</span>':''}</h2>
-        <input id="f_importo" inputmode="decimal" value="${imp===null?'':String(imp).replace('.',',')}" ${locked?'disabled':''}>
-      </div>
       <div class="card"><h2>Dati tecnici</h2><div class="grid3">
         ${TECH_FIELDS.map(([k,label])=> k==='punta'
           ? `<div class="field"><label>${label}</label><select id="f_punta">
@@ -576,6 +573,9 @@ async function openScheda(id){
              </select></div>`
           : `<div class="field"><label>${label}</label><input id="f_${k}" inputmode="decimal" value="${esc(val(k))}"></div>`).join('')}
       </div></div>
+      <div class="card importoBox"><h2>Importo concordato (€)${imp!==null?'<span class="pBadge">P</span>':''}</h2>
+        <input id="f_importo" inputmode="decimal" value="${imp===null?'':String(imp).replace('.',',')}" ${locked?'disabled':''}>
+      </div>
       <div class="bar">
         <button class="btn orange" type="submit" id="saveBtn">Salva scheda</button>
         <button class="btn ghost" type="button" id="cancelBtn">Annulla</button>
