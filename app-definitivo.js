@@ -134,12 +134,21 @@ function bindClienteSuggest(){
     const q=normKey(inp.value);
     if(q.length<2 || !clientiTs || !clientiTs.length){ hide(); return; }
     const toks=norm(inp.value).split(/\s+/).filter(t=>t.length>=2);
-    const hits=clientiTs.filter(c=>{
+    const scored=[];
+    for(const c of clientiTs){
       const k=normKey(c.ragione_sociale);
-      if(k.includes(q)) return true;
-      const nk=norm(c.ragione_sociale);
-      return toks.length>1 && toks.every(t=>nk.includes(t));
-    }).slice(0,8);
+      const words=norm(c.ragione_sociale).split(/[^a-z0-9]+/).filter(Boolean);
+      let sc=-1;
+      if(k===q) sc=0;
+      else if(k.startsWith(q)) sc=1;
+      else if(words.some(w=>w===q)) sc=2;
+      else if(words.some(w=>w.startsWith(q))) sc=3;
+      else if(k.includes(q)) sc=4;
+      else if(toks.length>1 && toks.every(t=>norm(c.ragione_sociale).includes(t))) sc=5;
+      if(sc>=0) scored.push([sc,c]);
+    }
+    scored.sort((a,b)=>a[0]-b[0] || String(a[1].ragione_sociale).localeCompare(String(b[1].ragione_sociale)));
+    const hits=scored.slice(0,8).map(x=>x[1]);
     if(!hits.length){ hide(); return; }
     box.innerHTML=hits.map((c,i)=>`<div class="suggestItem" data-sug="${i}"><b>${esc(up(String(c.ragione_sociale).trim()))}</b><span>${esc(up(c.comune||''))}${c.telefono?' · '+esc(c.telefono):''}</span></div>`).join('');
     box.hidden=false;
