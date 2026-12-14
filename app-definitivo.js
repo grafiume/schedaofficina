@@ -431,7 +431,7 @@ function renderRicerca(){
     </div>
     <div class="bar">
       <button class="btn" id="sApply">Applica</button>
-      <button class="btn ghost" id="sReset">Reset</button>
+      <button class="btn ghost" id="sReset">Pulisci</button>
       ${s.stato?`<span class="stato ${statoClass(s.stato)}">${esc(s.stato)}</span>`:''}
     </div>
   </div>
