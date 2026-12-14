@@ -532,7 +532,7 @@ async function openScheda(id){
     const okMsg=document.createElement('div');
     okMsg.className='ok'; okMsg.id='createdOk';
     okMsg.style.cssText='font-size:20px;margin-bottom:12px';
-    okMsg.textContent='✓ Scheda creata';
+    okMsg.textContent='✓ Scheda salvata';
     $('#main').prepend(okMsg);
   }
   $$('[data-drawer]').forEach(b=>b.onclick=()=>{
@@ -700,7 +700,7 @@ async function saveScheda(r, locked){
     if(!locked) await syncQuote(id, importo, payload.dataApertura);
     photoCache.delete(id);
     await loadData();
-    if(!r) sessionStorage.setItem('ELIP_SCHEDA_CREATA','1');
+    sessionStorage.setItem('ELIP_SCHEDA_CREATA','1');
     openScheda(id);
   }catch(e){
     errEl.textContent='Errore: '+(e.message||e);
