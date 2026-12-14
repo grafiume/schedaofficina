@@ -58,9 +58,9 @@ table .thumbBlank{width:128px;height:96px}
 .schedaGrid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(300px,.85fr);gap:16px;align-items:start}
 .previewBox{aspect-ratio:4/3;background:#eef1f5;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .previewBox img{width:100%;height:100%;object-fit:contain;cursor:zoom-in;background:#fff}
-.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
-.thumbItem{position:relative;width:92px}
-.thumbItem img{width:92px;height:69px;object-fit:cover;border-radius:10px;border:3px solid transparent;cursor:pointer;display:block}
+.thumbs{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;justify-content:flex-start}
+.thumbItem{position:relative;width:120px;flex:0 0 auto}
+.thumbItem img{width:120px;height:90px;object-fit:cover;border-radius:10px;border:3px solid transparent;cursor:pointer;display:block}
 .thumbItem.main img{border-color:var(--orange)}
 .thumbItem .acts{display:flex;gap:4px;margin-top:4px}
 .thumbItem .acts button{flex:1;font-size:12px;padding:5px 2px;border-radius:7px;border:1px solid var(--line);background:#fff;font-weight:700}
@@ -154,7 +154,7 @@ table .thumbBlank{width:128px;height:96px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config-definitivo.js"></script>
-<script src="app-definitivo.js?v=13"></script>
+<script src="app-definitivo.js?v=14"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js').catch(function(){});}
 </script>
