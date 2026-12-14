@@ -100,6 +100,60 @@ function importoOf(r){
 }
 const hasP = r => importoOf(r) !== null;
 
+/* ---------- banca dati clienti TeamSystem (sola lettura) ---------- */
+let clientiTs=null;
+async function loadClientiTs(){
+  if(clientiTs) return clientiTs;
+  clientiTs=[];
+  try{
+    let from=0;
+    for(;;){
+      const {data,error}=await sb.from('clienti_ts').select('codice,ragione_sociale,telefono,comune').order('ragione_sociale').range(from,from+999);
+      if(error) break;
+      clientiTs.push(...(data||[]));
+      if(!data || data.length<1000) break;
+      from+=1000;
+    }
+  }catch(e){}
+  return clientiTs;
+}
+const normKey = s => norm(s).replace(/[^a-z0-9]/g,'');
+function bindClienteSuggest(){
+  const inp=$('#f_cliente'), box=$('#clienteSuggest'), tel=$('#f_telefono'), call=$('#f_chiama');
+  if(!inp || !box) return;
+  loadClientiTs();
+  const updCall=()=>{
+    if(!call || !tel) return;
+    const num=String(tel.value||'').replace(/[^\d+]/g,'');
+    if(num.length>=5){ call.href='tel:'+num; call.hidden=false; } else call.hidden=true;
+  };
+  if(tel) tel.addEventListener('input',updCall);
+  updCall();
+  const hide=()=>{ box.hidden=true; box.innerHTML=''; };
+  inp.addEventListener('input',()=>{
+    const q=normKey(inp.value);
+    if(q.length<2 || !clientiTs || !clientiTs.length){ hide(); return; }
+    const toks=norm(inp.value).split(/\s+/).filter(t=>t.length>=2);
+    const hits=clientiTs.filter(c=>{
+      const k=normKey(c.ragione_sociale);
+      if(k.includes(q)) return true;
+      const nk=norm(c.ragione_sociale);
+      return toks.length>1 && toks.every(t=>nk.includes(t));
+    }).slice(0,8);
+    if(!hits.length){ hide(); return; }
+    box.innerHTML=hits.map((c,i)=>`<div class="suggestItem" data-sug="${i}"><b>${esc(up(String(c.ragione_sociale).trim()))}</b><span>${esc(up(c.comune||''))}${c.telefono?' · '+esc(c.telefono):''}</span></div>`).join('');
+    box.hidden=false;
+    box.querySelectorAll('[data-sug]').forEach(el=>el.addEventListener('mousedown',ev=>{
+      ev.preventDefault();
+      const c=hits[Number(el.dataset.sug)];
+      inp.value=up(String(c.ragione_sociale).trim());
+      if(c.telefono && tel){ tel.value=c.telefono; updCall(); }
+      hide();
+    }));
+  });
+  inp.addEventListener('blur',()=>setTimeout(hide,150));
+}
+
 /* ---------- foto ---------- */
 function publicUrl(path){ return sb.storage.from('photos').getPublicUrl(path).data.publicUrl; }
 async function listPhotos(record){
@@ -497,9 +551,9 @@ async function openScheda(id){
         </div>
         <div class="field"><label>Note</label><textarea id="f_note" rows="5">${esc(up(val('note')))}</textarea></div>
         <div class="field"><label>Documento Trasporto — Numero / riferimento DDT</label><input id="f_docTrasporto" value="${esc(up(val('docTrasporto')))}"></div>
-        <div class="field"><label style="color:var(--red)">Nome / Ragione sociale *</label><input id="f_cliente" value="${esc(up(val('cliente')))}" required></div>
+        <div class="field" style="position:relative"><label style="color:var(--red)">Nome / Ragione sociale *</label><input id="f_cliente" value="${esc(up(val('cliente')))}" required autocomplete="off"><div class="suggestBox" id="clienteSuggest" hidden></div></div>
         <div class="grid2">
-          <div class="field"><label>Telefono</label><input id="f_telefono" value="${esc(up(val('telefono')))}"></div>
+          <div class="field"><label>Telefono</label><input id="f_telefono" value="${esc(up(val('telefono')))}"><a class="callLink" id="f_chiama" href="#" hidden>Chiama</a></div>
           <div class="field"><label>Email</label><input id="f_email" value="${esc(up(val('email')))}"></div>
         </div>
       </div>
@@ -537,6 +591,7 @@ async function openScheda(id){
     </div>
   </div></form>`;
   bindTopbar();
+  bindClienteSuggest();
   if(sessionStorage.getItem('ELIP_SCHEDA_CREATA')==='1'){
     sessionStorage.removeItem('ELIP_SCHEDA_CREATA');
     const modal=document.createElement('div');
