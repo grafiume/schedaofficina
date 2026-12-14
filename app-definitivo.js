@@ -607,7 +607,7 @@ async function openScheda(id){
     modal.className='savedModal'; modal.id='savedOkModal';
     modal.innerHTML='<div class="box"><div class="msg">✓ Scheda salvata</div><button type="button" class="btn orange" id="savedOkBtn">OK</button></div>';
     document.body.appendChild(modal);
-    $('#savedOkBtn').onclick=()=>modal.remove();
+    $('#savedOkBtn').onclick=()=>{ modal.remove(); navigate('home'); };
   }
   $$('[data-drawer]').forEach(b=>b.onclick=()=>{
     $('#f_cassetto').value=b.dataset.drawer;
