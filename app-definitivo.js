@@ -566,7 +566,7 @@ async function openScheda(id){
         </div>
         <div class="field"><label>Note</label><textarea id="f_note" rows="5">${esc(up(val('note')))}</textarea></div>
       </div>
-      <div class="card"><h2>Dati tecnici</h2><div class="grid3">
+      <div class="card"><h2>Misura Indotto</h2><div class="grid3">
         ${TECH_FIELDS.map(([k,label])=> k==='punta'
           ? `<div class="field"><label>${label}</label><select id="f_punta">
                ${['','Sinistra','Destra','Dritta'].map(o=>`<option ${val('punta')===o?'selected':''} value="${o}">${o}</option>`).join('')}
