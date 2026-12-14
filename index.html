@@ -64,6 +64,9 @@ table .thumbBlank{width:128px;height:96px}
 .thumbItem.main img{border-color:var(--orange)}
 .thumbItem .acts{display:flex;gap:4px;margin-top:4px}
 .thumbItem .acts button{flex:1;font-size:12px;padding:5px 2px;border-radius:7px;border:1px solid var(--line);background:#fff;font-weight:700}
+.savedModal{position:fixed;inset:0;background:rgba(8,18,36,.45);display:flex;align-items:center;justify-content:center;z-index:300;padding:16px}
+.savedModal .box{background:#fff;border-radius:16px;padding:26px 30px;text-align:center;box-shadow:0 18px 50px rgba(10,30,60,.35);min-width:min(320px,90vw)}
+.savedModal .msg{font-size:22px;font-weight:800;color:var(--green);margin-bottom:16px}
 .importoBox{background:#fff7ec;border:1px solid #f3cf9f}
 .importoBox input{font-size:22px;font-weight:800}
 .drawerMap{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
@@ -154,7 +157,7 @@ table .thumbBlank{width:128px;height:96px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config-definitivo.js"></script>
-<script src="app-definitivo.js?v=14"></script>
+<script src="app-definitivo.js?v=15"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js').catch(function(){});}
 </script>

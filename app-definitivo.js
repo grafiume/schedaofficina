@@ -529,11 +529,11 @@ async function openScheda(id){
   bindTopbar();
   if(sessionStorage.getItem('ELIP_SCHEDA_CREATA')==='1'){
     sessionStorage.removeItem('ELIP_SCHEDA_CREATA');
-    const okMsg=document.createElement('div');
-    okMsg.className='ok'; okMsg.id='createdOk';
-    okMsg.style.cssText='font-size:20px;margin-bottom:12px';
-    okMsg.textContent='✓ Scheda salvata';
-    $('#main').prepend(okMsg);
+    const modal=document.createElement('div');
+    modal.className='savedModal'; modal.id='savedOkModal';
+    modal.innerHTML='<div class="box"><div class="msg">✓ Scheda salvata</div><button type="button" class="btn orange" id="savedOkBtn">OK</button></div>';
+    document.body.appendChild(modal);
+    $('#savedOkBtn').onclick=()=>modal.remove();
   }
   $$('[data-drawer]').forEach(b=>b.onclick=()=>{
     $('#f_cassetto').value=b.dataset.drawer;
