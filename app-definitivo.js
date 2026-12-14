@@ -1143,6 +1143,7 @@ function buildPreventivoPdf(d){
     y-=Math.max(15,lines.length*11+4);
   };
   drawRow('',d.descrizione,d.tot);
+  if(d.selected.length){ text('DA RIPARARE CON',104,y,8.5,true); y-=15; }
   for(const p of d.selected) drawRow('RIP'+p.code,String(p.description||'').toUpperCase(),null);
   y-=4;
   text('TEMPI DI CONSEGNA 12/15 GG.LAV.',104,y,8.5,true);
