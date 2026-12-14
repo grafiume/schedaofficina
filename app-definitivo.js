@@ -527,6 +527,14 @@ async function openScheda(id){
     </div>
   </div></form>`;
   bindTopbar();
+  if(sessionStorage.getItem('ELIP_SCHEDA_CREATA')==='1'){
+    sessionStorage.removeItem('ELIP_SCHEDA_CREATA');
+    const okMsg=document.createElement('div');
+    okMsg.className='ok'; okMsg.id='createdOk';
+    okMsg.style.cssText='font-size:20px;margin-bottom:12px';
+    okMsg.textContent='✓ Scheda creata';
+    $('#main').prepend(okMsg);
+  }
   $$('[data-drawer]').forEach(b=>b.onclick=()=>{
     $('#f_cassetto').value=b.dataset.drawer;
     $$('[data-drawer]').forEach(x=>x.classList.toggle('sel',x===b));
@@ -692,6 +700,7 @@ async function saveScheda(r, locked){
     if(!locked) await syncQuote(id, importo, payload.dataApertura);
     photoCache.delete(id);
     await loadData();
+    if(!r) sessionStorage.setItem('ELIP_SCHEDA_CREATA','1');
     openScheda(id);
   }catch(e){
     errEl.textContent='Errore: '+(e.message||e);
@@ -865,6 +874,7 @@ function renderOcr(){
       }
       await loadData();
       msg.className='ok'; msg.textContent='✓ SCHEDA CREATA';
+      sessionStorage.setItem('ELIP_SCHEDA_CREATA','1');
       openScheda(r.id);
     }catch(e){ msg.className='err'; msg.textContent='Errore: '+(e.message||e); }
     finally{ $('#ocrCreate').disabled=false; }
