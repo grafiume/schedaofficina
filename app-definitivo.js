@@ -1268,12 +1268,121 @@ function buildPreventivoPdf(d){
   return new Blob(parts,{type:'application/pdf'});
 }
 
+/* ---------- Elimina scheda (protetta da password) ---------- */
+let eliminaQ = '';
+function eliminaResults(){
+  const q = norm(eliminaQ).split(/\s+/).filter(Boolean);
+  if(!q.length) return [];
+  return records.filter(r=>{
+    const hay = norm([r.cliente, r.descrizione].join(' '));
+    return q.every(t=>hay.includes(t));
+  });
+}
+function eliminaTableHtml(list){
+  if(!list.length) return '<div class="card">Nessuna scheda</div>';
+  const rows = list.map(r=>`<tr>
+      <td>${thumbHtml(r)}</td>
+      <td><div class="cliente">${esc(up(r.cliente))}</div></td>
+      <td>${esc(up(r.descrizione))}</td>
+      <td>${esc(fmtDate(r.dataApertura||r.dataArrivo))}</td>
+      <td><span class="stato ${statoClass(r.statoPratica)}">${esc(r.statoPratica||'')}</span></td>
+      <td><button class="btn danger small" data-del-scheda="${esc(r.id)}">Elimina</button></td>
+    </tr>`).join('');
+  return `<div class="card"><div class="tableWrap"><table>
+    <thead><tr><th>Foto</th><th>Cliente</th><th>Descrizione</th><th>Data apertura</th><th>Stato</th><th></th></tr></thead>
+    <tbody>${rows}</tbody></table></div></div>`;
+}
+function eliminaModal(html){
+  const old = $('#eliminaModal'); if(old) old.remove();
+  const modal = document.createElement('div');
+  modal.className = 'savedModal'; modal.id = 'eliminaModal';
+  modal.innerHTML = `<div class="box">${html}</div>`;
+  document.body.appendChild(modal);
+  return modal;
+}
+function renderElimina(){
+  view = {name:'elimina'}; saveView(); setNav('elimina');
+  $('#main').innerHTML = topbar('Elimina scheda') + `
+  <div class="card">
+    <div class="field"><label>Cerca</label><input id="eQ" value="${esc(eliminaQ)}" placeholder="Cliente, descrizione"></div>
+  </div>
+  <div id="eliminaResults"></div>`;
+  bindTopbar();
+  const update = ()=>{
+    const box = $('#eliminaResults'); if(!box) return;
+    box.innerHTML = eliminaQ.trim() ? eliminaTableHtml(eliminaResults()) : '';
+    hydrateThumbs(box);
+    $$('[data-del-scheda]', box).forEach(b=>b.onclick=()=>{
+      const r = recById(b.dataset.delScheda); if(r) confirmDeleteScheda(r);
+    });
+  };
+  $('#eQ').addEventListener('input', e=>{ eliminaQ = e.target.value; update(); });
+  update();
+}
+function confirmDeleteScheda(r){
+  const modal = eliminaModal(`
+    <div class="msg" style="color:var(--red)">Eliminare la scheda di ${esc(up(r.cliente))}?</div>
+    <div class="bar" style="justify-content:center;margin:0 0 4px">
+      <button type="button" class="btn ghost" id="eCancel">Annulla</button>
+      <button type="button" class="btn danger" id="eConfirm">Elimina</button>
+    </div>
+    <div class="err" id="eErr"></div>`);
+  $('#eCancel', modal).onclick = ()=>modal.remove();
+  $('#eConfirm', modal).onclick = async ()=>{
+    const btn = $('#eConfirm', modal); btn.disabled = true;
+    try{
+      await deleteScheda(r);
+      eliminaModal(`<div class="msg">✓ Scheda eliminata</div><button type="button" class="btn orange" id="eOk">OK</button>`);
+      $('#eOk').onclick = ()=>{ const m = $('#eliminaModal'); if(m) m.remove(); renderElimina(); };
+    }catch(e){
+      $('#eErr', modal).textContent = 'Errore: ' + (e.message || e);
+      btn.disabled = false;
+    }
+  };
+}
+async function deleteScheda(r){
+  const id = String(r.id);
+  /* (a) oggetti storage della scheda (stessi prefissi di listPhotos) */
+  const paths = new Set();
+  for(const prefix of [`records/${id}`, `${id}`]){
+    const { data, error } = await sb.storage.from('photos').list(prefix, {limit:200, sortBy:{column:'name', order:'asc'}});
+    if(error) throw error;
+    for(const f of (data||[])) if(f.name && !f.name.endsWith('/')) paths.add(`${prefix}/${f.name}`);
+  }
+  const { data:photoRows, error:phErr } = await sb.from('photos').select('path').eq('record_id', id);
+  if(phErr) throw phErr;
+  for(const p of (photoRows||[])) if(p.path) paths.add(p.path);
+  if(paths.size){
+    const { error } = await sb.storage.from('photos').remove([...paths]);
+    if(error) throw error;
+  }
+  /* (b) righe foto */
+  { const { error } = await sb.from('photos').delete().eq('record_id', id); if(error) throw error; }
+  /* (c) preventivi collegati e loro righe */
+  const { data:qs, error:qErr } = await sb.from('quotes').select('id').eq('record_id', id);
+  if(qErr) throw qErr;
+  for(const q of (qs||[])){
+    const { error } = await sb.from('quote_items').delete().eq('quote_id', q.id);
+    if(error) throw error;
+  }
+  if(qs && qs.length){
+    const { error } = await sb.from('quotes').delete().eq('record_id', id);
+    if(error) throw error;
+  }
+  /* (d) la scheda */
+  { const { error } = await sb.from('records').delete().eq('id', id); if(error) throw error; }
+  records = records.filter(x=>String(x.id)!==id);
+  quotesByRecord.delete(id); quotesByRecord.delete(r.id);
+  photoCache.delete(r.id);
+}
+
 /* ---------- navigazione e avvio ---------- */
 function navigate(name){
   if(name==='home') renderHome();
   else if(name==='ricerca') renderRicerca();
   else if(name==='ocr') requireUnlock('Ingresso OCR', renderOcr);
   else if(name==='avanzamento') requireUnlock('Avanzamento lavori', renderAvanzamento);
+  else if(name==='elimina') requireUnlock('Elimina scheda', renderElimina);
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navigate(b.dataset.nav));
 async function doLogout(){
@@ -1305,6 +1414,7 @@ async function boot(){
   else if(view.name==='ricerca') renderRicerca();
   else if(view.name==='ocr') navigate('ocr');
   else if(view.name==='avanzamento') navigate('avanzamento');
+  else if(view.name==='elimina') navigate('elimina');
   else if(view.name==='avanzamento-scheda' && view.id) requireUnlock('Avanzamento lavori',()=>openAvanzamento(view.id));
   else renderHome();
 }
