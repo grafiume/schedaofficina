@@ -1369,20 +1369,91 @@ function buildPreventivoPdf(d){
 }
 
 /* ---------- Stampa scheda riparazione (come il modulo cartaceo) ---------- */
+let pdfLibPromise=null, schedaTplPromise=null;
+function loadPdfLib(){
+  if(window.PDFLib) return Promise.resolve(window.PDFLib);
+  if(pdfLibPromise) return pdfLibPromise;
+  pdfLibPromise=new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+    s.onload=()=>res(window.PDFLib);
+    s.onerror=rej;
+    document.head.appendChild(s);
+  });
+  return pdfLibPromise;
+}
+function loadSchedaTemplate(){
+  if(schedaTplPromise) return schedaTplPromise;
+  schedaTplPromise=fetch('scheda-template.b64').then(res=>{ if(!res.ok) throw new Error('template'); return res.text(); }).then(txt=>{
+    const bin = atob(txt.replace(/\s/g,''));
+    const bytes = new Uint8Array(bin.length);
+    for(let i=0;i<bin.length;i++) bytes[i]=bin.charCodeAt(i);
+    return bytes.buffer;
+  });
+  return schedaTplPromise;
+}
+/* Grafica = modulo cartaceo originale identico; si scrivono solo i dati nelle celle */
+async function buildSchedaPdfTemplate(d){
+  const PDFLib = await loadPdfLib();
+  const tpl = await loadSchedaTemplate();
+  const src = await PDFLib.PDFDocument.load(tpl);
+  const doc = await PDFLib.PDFDocument.create();
+  const [page] = await doc.copyPages(src, [0]);
+  doc.addPage(page);
+  const H = 594.63;
+  const bold = await doc.embedFont(PDFLib.StandardFonts.HelveticaBold);
+  const ink = PDFLib.rgb(0.07,0.07,0.07);
+  const T = (s,x,yTop,size)=>{ s=String(s==null?'':s); if(!s) return; page.drawText(s,{x, y:H-yTop, size, font:bold, color:ink}); };
+  const fit = (s,x,yTop,maxW,size)=>{ s=String(s||''); if(!s) return; let z=size; while(z>6 && bold.widthOfTextAtSize(s,z)>maxW) z-=0.5; T(s,x,yTop,z); };
+  const right = (s,xRight,yTop,size)=>{ s=String(s||''); if(!s) return; T(s, xRight-bold.widthOfTextAtSize(s,size), yTop, size); };
+  fit(d.cliente, 40, 62, 172, 11);
+  fit(d.telefono, 255, 62, 72, 10);
+  fit(d.data, 353, 62, 50, 9.5);
+  fit(d.descrizione, 74, 86, 280, 10.5);
+  T('1', 381, 86, 10.5);
+  const ROWY = {'05':117.4,'29':142.7,'06':167.9,'07':193.2,'22':218.5,'01':243.7,'08':269.0,'02':294.2,'31':319.5,'32':344.7,'19':370.0,'20':395.2,'21':420.5,'23':445.7,'26':471.0,'30':496.3,'16':521.5};
+  const byCode={}; d.rows.forEach(p=>{ byCode[p.code]=p; });
+  Object.keys(ROWY).forEach(code=>{
+    let p = byCode[code]||{};
+    if(code==='01'){
+      const a=byCode['01']||{}, b=byCode['01C']||{};
+      const pr=(parseMoney(a.prezzo)||0)+(parseMoney(b.prezzo)||0);
+      p = {checked:!!(a.checked||b.checked), ore:(b.checked?b.ore:a.ore)||'', testo:(b.checked?b.testo:a.testo)||'', prezzo:pr?String(pr):''};
+    }
+    const y0 = ROWY[code];
+    if(p.checked) T('X', 219.9, y0+10.4, 11);
+    if(p.ore){ const s=String(p.ore); T(s, 247.5-bold.widthOfTextAtSize(s,9.5)/2, y0+11, 9.5); }
+    if(p.testo){
+      const words=String(p.testo).toUpperCase().split(/\s+/); const lines=[]; let cur='';
+      words.forEach(w=>{ const t=cur?cur+' '+w:w; if(bold.widthOfTextAtSize(t,8)>98 && cur){ lines.push(cur); cur=w; } else cur=t; });
+      if(cur) lines.push(cur);
+      lines.slice(0,2).forEach((ln,i)=>T(ln, 267, y0+8.5+i*9.5, 8));
+    }
+    const pr = parseMoney(p.prezzo);
+    if(pr!==null) right(d.fmt(pr), 401, y0+11, 9.5);
+  });
+  if(d.tot>0) T(d.fmt(d.tot), 58, 559, 11);
+  if(d.dataInvio) T(d.dataInvio, 93, 580, 9.5);
+  if(d.dataConferma) T(d.dataConferma, 303, 580, 9.5);
+  const bytes = await doc.save();
+  return new Blob([bytes], {type:'application/pdf'});
+}
 async function schedaPdfBlob(r, rows){
   const tot = phaseTotal(rows);
   const fmt = v=>Number(v||0).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+  const d = {
+    cliente:up(r.cliente), telefono:up(r.telefono), data:fmtDate(r.dataApertura||r.dataArrivo),
+    descrizione:[up(r.descrizione), up(r.modello)].filter(Boolean).join(' '),
+    rows, tot, fmt,
+    dataInvio:fmtDate(r.dataScadenza), dataConferma:fmtDate(r.dataAccettazione),
+  };
+  try{ return await buildSchedaPdfTemplate(d); }catch(e){}
   let logo = null;
   try{
     const res = await fetch('logo-elip.jpg');
     if(res.ok) logo = new Uint8Array(await res.arrayBuffer());
   }catch(e){}
-  return buildSchedaPdf({
-    cliente:up(r.cliente), telefono:up(r.telefono), data:fmtDate(r.dataApertura||r.dataArrivo),
-    descrizione:[up(r.descrizione), up(r.modello)].filter(Boolean).join(' '),
-    rows, tot, fmt, logo,
-    dataInvio:fmtDate(r.dataScadenza), dataConferma:fmtDate(r.dataAccettazione),
-  });
+  return buildSchedaPdf({...d, logo});
 }
 async function downloadSchedaPdf(r, rows){
   const blob = await schedaPdfBlob(r, rows);
@@ -1542,7 +1613,7 @@ function preventivoSchedaHtml(r){
     <img id="pvPreviewImg" alt="" style="display:none;width:100%;cursor:pointer;border:1px solid var(--line);border-radius:8px">
     <div class="bar"><b style="font-size:19px">Totale preventivo: ${esc(money(tot))}</b>
     <button class="btn ghost" type="button" id="pvCliente">Preventivo cliente</button>
-    <button class="btn orange" type="button" id="pvUnlock">Sblocca e modifica</button>
+    <button class="btn orange" type="button" id="pvUnlock">Sblocca</button>
     <button class="btn danger" type="button" id="pvDelete">Elimina preventivo</button></div>
   </div>`;
 }
