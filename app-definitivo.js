@@ -1398,16 +1398,16 @@ function preventivoSchedaHtml(r){
   if(!b || !b.rows.some(x=>x.checked)) return '';
   const tot = phaseTotal(b.rows);
   const rowsHtml = b.rows.map(p=>`<tr>
+    <td style="text-align:center;font-weight:800">${p.checked?'X':''}</td>
     <td><b>RIP${esc(p.code)}</b></td>
     <td>${esc(p.description)}</td>
-    <td style="text-align:center;font-weight:800">${p.checked?'X':''}</td>
     <td>${esc(p.ore)}</td>
     <td>${esc(up(p.testo))}</td>
     <td>${esc(p.prezzo)}</td>
   </tr>`).join('');
   return `<div class="card"><h2>Preventivo</h2>
     <div class="tableWrap"><table class="phaseTable">
-      <thead><tr><th>COD</th><th>Descrizione</th><th>X</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
+      <thead><tr><th>X</th><th>COD</th><th>Descrizione</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table></div>
     <div class="bar"><b>Totale preventivo: ${esc(money(tot))}</b>
@@ -1465,11 +1465,11 @@ function openPreventivo(id){
     <div>${esc(fmtDate(r.dataApertura||r.dataArrivo))} — ${esc(up(r.descrizione))} ${esc(up(r.modello))}</div>
     <div class="cassetto">${esc(up(r.cassetto))}</div>
     <div class="tableWrap"><table class="phaseTable">
-      <thead><tr><th>COD</th><th>Descrizione</th><th>X</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
+      <thead><tr><th>X</th><th>COD</th><th>Descrizione</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
       <tbody>${rows.map((p,i)=>`<tr>
+        <td><input type="checkbox" data-pf="checked" data-i="${i}" ${p.checked?'checked':''} style="width:28px;height:28px"></td>
         <td><b>RIP${esc(p.code)}</b></td>
         <td>${esc(p.description)}</td>
-        <td><input type="checkbox" data-pf="checked" data-i="${i}" ${p.checked?'checked':''} style="width:28px;height:28px"></td>
         <td><input data-pf="ore" data-i="${i}" value="${esc(p.ore)}" inputmode="decimal"></td>
         <td><input data-pf="testo" data-i="${i}" value="${esc(up(p.testo))}"></td>
         <td><input data-pf="prezzo" data-i="${i}" value="${esc(p.prezzo)}" inputmode="decimal"></td>
