@@ -638,6 +638,17 @@ async function openScheda(id){
   });
   const pvPrintBtn = $('#pvPrint');
   if(pvPrintBtn) pvPrintBtn.onclick = ()=>{ const b = phaseBlock(r.id); if(b) downloadSchedaPdf(r, b.rows); };
+  const pvImg = $('#pvPreviewImg');
+  if(pvImg){
+    (async()=>{
+      try{
+        const b = phaseBlock(r.id); if(!b) return;
+        const blob = await preventivoPdfBlob(r, b.rows);
+        const url = await renderPdfFirstPage(blob);
+        if(url){ pvImg.src = url; pvImg.style.display = 'block'; bindPreviewViewer(pvImg); }
+      }catch(e){}
+    })();
+  }
   if(sessionStorage.getItem('ELIP_SCHEDA_CREATA')==='1'){
     sessionStorage.removeItem('ELIP_SCHEDA_CREATA');
     const modal=document.createElement('div');
@@ -1137,7 +1148,7 @@ function openAvanzamento(id){
     finally{ $('#avSave').disabled=false; }
   };
 }
-async function downloadPreventivo(r, rows){
+async function preventivoPdfBlob(r, rows){
   const selected=rows.filter(p=>p.checked);
   const tot=selected.length?phaseTotal(rows):(Number(r.importoConcordato)||0);
   const iva=Math.round(tot*22)/100;
@@ -1150,7 +1161,35 @@ async function downloadPreventivo(r, rows){
     const res=await fetch('logo-elip.jpg');
     if(res.ok) logo=new Uint8Array(await res.arrayBuffer());
   }catch(e){}
-  const blob=buildPreventivoPdf({cliente,telefono,descrizione,selected,tot,iva,totale,fmt,logo,data:fmtDate(today())});
+  return buildPreventivoPdf({cliente,telefono,descrizione,selected,tot,iva,totale,fmt,logo,data:fmtDate(today())});
+}
+let pdfJsPromise=null;
+function loadPdfJs(){
+  if(window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+  if(pdfJsPromise) return pdfJsPromise;
+  pdfJsPromise=new Promise((res,rej)=>{
+    const s=document.createElement('script');
+    s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload=()=>{ window.pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js'; res(window.pdfjsLib); };
+    s.onerror=rej;
+    document.head.appendChild(s);
+  });
+  return pdfJsPromise;
+}
+async function renderPdfFirstPage(blob){
+  const lib=await loadPdfJs();
+  const data=await blob.arrayBuffer();
+  const pdf=await lib.getDocument({data}).promise;
+  const page=await pdf.getPage(1);
+  const viewport=page.getViewport({scale:2});
+  const canvas=document.createElement('canvas');
+  canvas.width=viewport.width; canvas.height=viewport.height;
+  await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+  return canvas.toDataURL('image/png');
+}
+async function downloadPreventivo(r, rows){
+  const cliente=up(r.cliente);
+  const blob=await preventivoPdfBlob(r, rows);
   const a=document.createElement('a');
   a.href=URL.createObjectURL(blob);
   a.download='preventivo-'+(cliente.replace(/[^A-Z0-9]+/g,'-')||'cliente')+'.pdf';
@@ -1435,20 +1474,9 @@ function preventivoSchedaHtml(r){
   const b = phaseBlock(r.id);
   if(!b || !b.rows.some(x=>x.checked)) return '';
   const tot = phaseTotal(b.rows);
-  const rowsHtml = b.rows.map(p=>`<tr>
-    <td style="text-align:center;font-weight:800">${p.checked?'X':''}</td>
-    <td><b>RIP${esc(p.code)}</b></td>
-    <td>${esc(p.description)}</td>
-    <td>${esc(p.ore)}</td>
-    <td>${esc(up(p.testo))}</td>
-    <td>${esc(pvFmt(p.prezzo))}</td>
-  </tr>`).join('');
   return `<div class="card"><h2>Preventivo</h2>
-    <div class="tableWrap"><table class="phaseTable">
-      <thead><tr><th>X</th><th>COD</th><th>Descrizione</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
-      <tbody>${rowsHtml}</tbody>
-    </table></div>
-    <div class="bar"><b>Totale preventivo: ${esc(fmtEuro0(tot))}</b>
+    <img id="pvPreviewImg" alt="" style="display:none;width:100%;cursor:pointer;border:1px solid var(--line);border-radius:8px">
+    <div class="bar"><b style="font-size:19px">Totale preventivo: ${esc(money(tot))}</b>
     <button class="btn ghost" type="button" id="pvPrint">Scarica scheda</button>
     <button class="btn orange" type="button" id="pvUnlock">Sblocca e modifica</button>
     <button class="btn danger" type="button" id="pvDelete">Elimina preventivo</button></div>
