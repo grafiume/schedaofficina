@@ -302,6 +302,19 @@ function bindPreviewViewer(img, urls=null, index=0){
   img.onclick=ev=>{ ev.stopPropagation(); openViewer(img.src,false,urls,index); };
   img.ondblclick=ev=>{ ev.stopPropagation(); openViewer(img.src,true,urls,index); };
 }
+const sideEl=document.querySelector('.sidebar'), menuTabEl=$('#menuTab'), menuEdgeEl=$('#menuEdge');
+if(sideEl && menuTabEl){
+  let menuTimer=null;
+  const openMenu=()=>{ clearTimeout(menuTimer); sideEl.classList.add('open'); };
+  const closeMenuDelayed=()=>{ clearTimeout(menuTimer); menuTimer=setTimeout(()=>sideEl.classList.remove('open'),250); };
+  menuTabEl.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') openMenu(); });
+  if(menuEdgeEl) menuEdgeEl.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') openMenu(); });
+  sideEl.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') openMenu(); });
+  sideEl.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') closeMenuDelayed(); });
+  menuTabEl.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') closeMenuDelayed(); });
+  menuTabEl.addEventListener('click',()=>sideEl.classList.toggle('open'));
+  sideEl.querySelectorAll('.navBtn').forEach(b=>b.addEventListener('click',()=>sideEl.classList.remove('open')));
+}
 $('#viewerClose').onclick=ev=>{ ev.stopPropagation(); closeViewer(); };
 $('#viewerPlus').onclick=ev=>{ ev.stopPropagation(); setViewerScale(viewerScale+0.25); };
 $('#viewerMinus').onclick=ev=>{ ev.stopPropagation(); setViewerScale(viewerScale-0.25); };

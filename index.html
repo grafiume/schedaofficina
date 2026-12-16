@@ -25,12 +25,15 @@ label{display:block;font-size:13px;font-weight:600;color:var(--muted);margin:0 0
 .err{color:var(--red);font-weight:600;margin-top:12px;min-height:20px}.ok{color:var(--green);font-weight:600;margin-top:12px}
 /* layout */
 #appView{display:none;min-height:100dvh}
-.sidebar{position:fixed;inset:0 auto 0 0;width:228px;background:var(--navy2);color:#fff;padding:18px 14px;display:flex;flex-direction:column;gap:6px;z-index:30}
+.sidebar{position:fixed;inset:0 auto 0 0;width:228px;background:var(--navy2);color:#fff;padding:18px 14px;display:flex;flex-direction:column;gap:6px;z-index:30;transform:translateX(-105%);transition:transform .25s ease;box-shadow:0 0 40px rgba(10,25,47,.35)}
+.sidebar.open{transform:none}
+#menuTab{position:fixed;left:0;top:50%;transform:translateY(-50%);z-index:35;background:var(--navy2);color:#fff;border:0;border-radius:0 12px 12px 0;padding:16px 9px;font-size:19px;font-weight:800;cursor:pointer;box-shadow:2px 0 10px rgba(10,25,47,.25);line-height:1}
+#menuEdge{position:fixed;left:0;top:0;bottom:0;width:10px;z-index:29}
 .logoHome{display:block;background:var(--bg);line-height:0}.logoHome img{display:block;width:100%;height:auto}.sidebar .logoHome{width:100%;border-radius:10px;overflow:hidden;margin-bottom:14px}
 .navBtn{display:block;width:100%;text-align:left;background:transparent;border:0;color:#dbe6f5;padding:12px 13px;border-radius:10px;font-weight:700}
 .navBtn.active,.navBtn:hover{background:rgba(255,255,255,.14);color:#fff}
 .sidebar .spacer{flex:1}
-.main{margin-left:228px;padding:20px 22px 90px;max-width:1500px}
+.main{margin-left:0;padding:20px 22px 90px;max-width:1500px}
 .topbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:16px}
 .topbar h1{margin:0;font-size:26px;color:var(--navy);flex:1;min-width:180px}
 .topbar .logoHome{display:none}
@@ -103,7 +106,7 @@ table .thumbBlank{width:128px;height:96px}
 .lockCard img{width:min(300px,85%);margin:0 auto 10px;display:block}
 .bottomNav{display:none}
 @media(max-width:900px){
- .sidebar{display:none}.main{margin-left:0;padding:14px 12px 96px}
+ .sidebar{display:none}#menuTab,#menuEdge{display:none}.main{margin-left:0;padding:14px 12px 96px}
  .topbar .logoHome{display:block;width:min(300px,72vw);margin:0 auto}
  .topbar{justify-content:center;text-align:center}.topbar h1{flex-basis:100%;text-align:center}
  .tiles{grid-template-columns:1fr 1fr}.schedaGrid{grid-template-columns:1fr}
@@ -119,7 +122,7 @@ table .thumbBlank{width:128px;height:96px}
  .schedaGrid>*{width:100%}
  .photoCard{order:-1}
 }
-@media print{.sidebar,.bottomNav,.topbar .btn{display:none!important}.main{margin:0}}
+@media print{.sidebar,.bottomNav,#menuTab,#menuEdge,.topbar .btn{display:none!important}.main{margin:0}}
 </style>
 </head>
 <body>
@@ -135,6 +138,8 @@ table .thumbBlank{width:128px;height:96px}
 </div>
 
 <div id="appView">
+  <button id="menuTab" type="button" aria-label="Menu">☰</button>
+  <div id="menuEdge"></div>
   <aside class="sidebar">
     <span class="logoHome"><img src="logo-elip-home.svg?v=1" alt="ELIP TAGLIENTE - MOTORI ELETTRICI"></span>
     <button class="navBtn" data-nav="home">Home</button>
@@ -174,7 +179,7 @@ table .thumbBlank{width:128px;height:96px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config-definitivo.js"></script>
-<script src="app-definitivo.js?v=40"></script>
+<script src="app-definitivo.js?v=41"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js').catch(function(){});}
 </script>
