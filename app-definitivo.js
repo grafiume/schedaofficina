@@ -1696,7 +1696,10 @@ function openPreventivo(id){
   const refreshTotal = ()=>{ $('#pvTotal').textContent = fmtEuro0(phaseTotal(collect())); };
   $$('[data-pf="prezzo"]').forEach(el=>el.addEventListener('blur', ()=>{ if(el.value.trim()) el.value = pvFmt(el.value); }));
   $$('[data-pf]').forEach(el=>el.addEventListener('input', refreshTotal));
-  $$('[data-pf="checked"]').forEach(el=>el.addEventListener('change', refreshTotal));
+  $$('[data-pf="checked"]').forEach(el=>el.addEventListener('change', ()=>{
+    if(!el.checked){ const p = $(`[data-pf="prezzo"][data-i="${el.dataset.i}"]`); if(p) p.value=''; }
+    refreshTotal();
+  }));
   $('#pvOcr').addEventListener('change', async e=>{
     const file = e.target.files[0]; e.target.value='';
     if(!file) return;
