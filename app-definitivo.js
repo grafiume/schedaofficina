@@ -651,8 +651,6 @@ async function openScheda(id){
       }catch(e){ yesBtn.disabled = false; yesBtn.textContent = 'Errore — riprova'; }
     };
   });
-  const pvPrintBtn = $('#pvPrint');
-  if(pvPrintBtn) pvPrintBtn.onclick = ()=>{ const b = phaseBlock(r.id); if(b) downloadSchedaPdf(r, b.rows); };
   const pvClienteBtn = $('#pvCliente');
   if(pvClienteBtn) pvClienteBtn.onclick = ()=>{ const b = phaseBlock(r.id); if(b) downloadPreventivo(r, b.rows); };
   const pvImg = $('#pvPreviewImg');
@@ -1448,16 +1446,45 @@ function buildSchedaPdf(d){
   field(458, 664, 109, 36, 'DATA', d.data);
   field(28, 628, 430, 36, 'DESCRIZIONE/TIPO', d.descrizione);
   field(458, 628, 109, 36, 'Q.TA', '1');
-  /* tabella lavori */
+  /* tabella lavori — voci e testi identici al modulo cartaceo originale */
+  const FORM = [
+   ['05','SMONTAGGIO COMPLETO DEL MOTORE SISTEMATICO'],
+   ['29','LAVAGGIO COMPONENTI, E TRATTAMENTO TERMICO AVVOLGIMENTI'],
+   ['06','VERIFICHE MECCANICHE ALBERI E ALLOGIAMENTO CUSCINETTI E VERIFICHE ELETTRICHE AVVOLGIMENTI'],
+   ['07','TORNITURA, SMICATURA ED EQUILIBRATURA ROTORE'],
+   ['22','SOSTITUZIONE COLLETTORE CON RECUPERO AVVOLGIMENTO'],
+   ['01','AVVOLGIMENTO INDOTTO CON SOSTITUZIONE COLLETTORE'],
+   ['08','ISOLAMENTO STATORE'],
+   ['02','AVVOLGIMENTO STATORE'],
+   ['31','LAVORAZIONI MECCANICHE ALBERO'],
+   ['32','LAVORAZIONI MECCANICHE FLANGE'],
+   ['19','SOSTITUZIONE SPAZZOLE'],
+   ['20','SOSTITUZIONE MOLLE PREMISPAZZOLE'],
+   ['21','SOSTITUZIONE CUSCINETTI'],
+   ['23','SOSTITUZIONE TENUTA MECCANICA'],
+   ['26','SOSTITUZIONE GUARNIZIONI/ PARAOLIO'],
+   ['30','MONTAGGIO, COLLAUDO E VERNICIATURA'],
+   ['16','RICAMBI VARI'],
+  ];
+  const byCode = {}; d.rows.forEach(p=>{ byCode[p.code]=p; });
+  const formRows = FORM.map(([code,description])=>{
+    if(code==='01'){
+      const a=byCode['01']||{}, b=byCode['01C']||{};
+      const pr=(parseMoney(a.prezzo)||0)+(parseMoney(b.prezzo)||0);
+      return {code, description, checked:!!(a.checked||b.checked), ore:(b.checked?b.ore:a.ore)||'', testo:(b.checked?b.testo:a.testo)||'', prezzo:pr?String(pr):''};
+    }
+    const p=byCode[code]||{};
+    return {code, description, checked:!!p.checked, ore:p.ore||'', testo:p.testo||'', prezzo:p.prezzo||''};
+  });
   const cols = [28, 62, 276, 300, 342, 480, 567];
   const heads = ['COD','DESCRIZIONE LAVORI','X','ORE','DESCRIZIONE/COD.','PREZZO'];
   const topY = 628, headH = 22, rowH = 20;
-  const rowsY = topY-headH, bottomY = rowsY - d.rows.length*rowH;
+  const rowsY = topY-headH, bottomY = rowsY - formRows.length*rowH;
   rect(28, bottomY, 539, topY-bottomY);
   line(28, rowsY, 567, rowsY, 0.8);
   for(let i=1;i<cols.length-1;i++) line(cols[i], bottomY, cols[i], topY, 0.6);
   heads.forEach((h,i)=>text(h, (cols[i]+cols[i+1])/2, rowsY+8, 6.5, false, 'center'));
-  d.rows.forEach((p,i)=>{
+  formRows.forEach((p,i)=>{
     const yTop = rowsY - i*rowH, yBase = yTop-14;
     if(i>0) line(28, yTop, 567, yTop, 0.5);
     text(p.code, 31, yBase, 8.5, true);
@@ -1514,7 +1541,6 @@ function preventivoSchedaHtml(r){
   return `<div class="card"><h2>Preventivo</h2>
     <img id="pvPreviewImg" alt="" style="display:none;width:100%;cursor:pointer;border:1px solid var(--line);border-radius:8px">
     <div class="bar"><b style="font-size:19px">Totale preventivo: ${esc(money(tot))}</b>
-    <button class="btn ghost" type="button" id="pvPrint">Scarica scheda</button>
     <button class="btn ghost" type="button" id="pvCliente">Preventivo cliente</button>
     <button class="btn orange" type="button" id="pvUnlock">Sblocca e modifica</button>
     <button class="btn danger" type="button" id="pvDelete">Elimina preventivo</button></div>
