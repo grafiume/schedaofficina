@@ -12,7 +12,9 @@ const norm = s => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g,''
 const today = () => { const d=new Date(); return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); };
 const fmtDate = v => { if(!v) return ''; const s=String(v).slice(0,10); const m=s.match(/^(\d{4})-(\d{2})-(\d{2})$/); return m ? `${m[3]}/${m[2]}/${m[1]}` : s; };
 const money = v => (v===null||v===undefined||v==='') ? '' : Number(v).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
-const parseMoney = v => { if(v===null||v===undefined) return null; let s=String(v).trim().replace(/\s/g,'').replace(/[^\d,.-]/g,''); if(!s) return null; if(s.includes('.')&&s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else s=s.replace(',','.'); const n=Number(s); return Number.isFinite(n)?n:null; };
+const parseMoney = v => { if(v===null||v===undefined) return null; let s=String(v).trim().replace(/\s/g,'').replace(/[^\d,.-]/g,''); if(!s) return null; if(s.includes('.')&&s.includes(',')) s=s.replace(/\./g,'').replace(',','.'); else if(!s.includes(',')&&/^\d{1,3}(\.\d{3})+$/.test(s)) s=s.replace(/\./g,''); else s=s.replace(',','.'); const n=Number(s); return Number.isFinite(n)?n:null; };
+const fmtEuro0 = v => { const n = Number(v); return Number.isFinite(n) ? '€ ' + Math.round(n).toLocaleString('it-IT') : ''; };
+const pvFmt = v => { const n = parseMoney(v); return n===null ? '' : fmtEuro0(n); };
 const parseNum = v => { if(v===null||v===undefined||String(v).trim()==='') return null; const n=Number(String(v).trim().replace(',','.')); return Number.isFinite(n)?n:NaN; };
 const STATI = ['In attesa','In lavorazione','Completata'];
 const statoClass = s => s==='Completata'?'completata':(s==='In attesa'?'attesa':'lavorazione');
@@ -1165,93 +1167,97 @@ function buildPreventivoPdf(d){
     return out.length?out:[''];
   };
   const TEAL='0.85 0.93 0.92';
-  /* intestazione */
-  if(d.logo) ops.push(`q 258 0 0 57 26 746 cm /Im1 Do Q`);
-  else { text('ELIP TAGLIENTE',28,775,24,true); text('MOTORI ELETTRICI',28,755,11,true); }
-  text('Elip Tagliente Srl',28,736,8.5,true);
-  text('Via Conchia, 54/E - 70043 Monopoli (BA)',28,726,7.5);
-  text('Tel. 080.777.090 Fax 080.887.67.56',28,717,7.5);
-  text('e-mail: info@eliptagliente.it Pec: eliptagliente@pec.it',28,708,7.5);
-  text('Sdi:M5UXCR1 Internet: www.eliptagliente.it',28,699,7.5);
-  text('C.F./P.Iva 04386020723 Reg. imprese BA-04386020723',28,690,7.5);
-  rect(318,700,249,105,null,7);
-  text('SPETT.LE',326,794,6.5);
-  wrap(d.cliente,34).slice(0,3).forEach((l,i)=>text(l,330,762-i*22,11.5));
+  /* intestazione — geometria dal preventivo originale TeamSystem */
+  if(d.logo) ops.push(`q 258 0 0 57 20 767.8 cm /Im1 Do Q`);
+  else { text('ELIP TAGLIENTE',20,775,24,true); text('MOTORI ELETTRICI',20,755,11,true); }
+  text('Elip Tagliente Srl',20.4,746.3,11,true);
+  text('Via Conchia, 54/E - 70043 Monopoli (BA)',20.4,739.4,8);
+  text('Tel. 080.777.090 Fax 080.887.67.56',20.4,732.2,8);
+  text('e-mail: info@eliptagliente.it Pec: eliptagliente@pec.it',20.4,725,8);
+  text('Sdi:M5UXCR1 Internet: www.eliptagliente.it',20.4,717.8,8);
+  text('C.F./P.Iva 04386020723 Reg. imprese BA-04386020723',20.4,710.5,8);
+  rect(314.6,722.9,265.9,105.4,null,7);
+  text('SPETT.LE',321.3,810,6.5);
+  wrap(d.cliente,38).slice(0,3).forEach((l,i)=>text(l,324.5,779.3-i*24,11.5));
   /* dati documento */
-  let x=28;
-  const row1=[[68,'COD.CLIENTE',''],[34,'IVA',''],[43,'ZONA',''],[43,'AGENTE',''],[34,'CATEG.',''],[82,'PARTITA IVA',''],[82,'NUMERO DOCUMENTO','',TEAL],[72,'DATA DOCUMENTO',d.data,TEAL],[53,'PAG.','1']];
-  // larghezze corrette per chiudere a 567
-  row1[6][0]=78; row1[7][0]=58; row1[8][0]=28;
-  for(const [w,l,v,f] of row1){ cell(x,655,w,27,l,v,f||null,10); x+=w; }
-  cell(28,628,276,27,'CONDIZIONI DI PAGAMENTO','');
-  cell(304,628,263,27,"BANCA D'APPOGGIO",'');
-  cell(28,601,140,27,'TELEFONO',d.telefono,null,10,false,'left');
-  cell(168,601,164,27,'CODICE FISCALE','');
-  cell(332,601,70,27,'VALUTA','Euro',null,10,false,'left');
-  cell(402,601,165,27,'TIPO DOCUMENTO','PREVENTIVO',TEAL,11,false,'left');
-  /* righe */
-  const cols=[72,205,18,58,64,24,24,52,22];
-  const heads=['CODICE ARTICOLO','D E S C R I Z I O N E','U.M.',"QUANTITA'",'PREZZO UNITARIO','SC.1%','SC.2%','IMPORTO NETTO','IVA'];
-  rect(28,208,539,390,null,6);
-  x=28;
-  cols.forEach((w,i)=>{
-    if(i>0) line(x,208,x,598,0.6);
-    text(heads[i],x+w/2,585,heads[i].length>12?5.7:7,false,'center');
-    x+=w;
+  const r1x=[18,96.7,142.7,185,227.5,269.4,377.5,468.2,546.9,580.5];
+  const r1l=['COD.CLIENTE','IVA','ZONA','AGENTE','CATEG.','PARTITA IVA','NUMERO DOCUMENTO','DATA DOCUMENTO','PAG.'];
+  const r1v=['','','','','','', '',d.data,'1'];
+  const r1f=[null,null,null,null,null,null,TEAL,TEAL,null];
+  r1l.forEach((l,i)=>{
+    const x=r1x[i], w=r1x[i+1]-r1x[i];
+    rect(x,679.6,w,23.2,r1f[i],4);
+    text(l,x+3.7,695.6,5.5);
+    if(r1v[i]) text(r1v[i],x+w/2,683.3,10.5,false,'center');
   });
-  line(28,578,567,578,0.6);
-  const colX=[28,100,305,323,381,445,469,493,545];
-  let y=562;
+  rect(18,655.6,235.5,24,null,4); text('CONDIZIONI DI PAGAMENTO',21.7,671.6,5.5);
+  rect(253.5,655.6,327,24,null,4); text("BANCA D'APPOGGIO",257.2,671.6,5.5);
+  rect(18,632.4,125.4,23.2,null,4); text('TELEFONO',21.7,647.6,5.5);
+  if(d.telefono) text(d.telefono,25,636.1,10.5);
+  rect(143.4,632.4,118,23.2,null,4); text('CODICE FISCALE',147.1,647.6,5.5);
+  rect(261.4,632.4,115.3,23.2,null,4); text('VALUTA',265.1,647.6,5.5); text('Euro',265,636.1,10.5);
+  rect(376.7,632.4,203.8,23.2,TEAL,4); text('TIPO DOCUMENTO',380.4,647.6,5.5); text('PREVENTIVO',385,636.1,10.5);
+  /* righe */
+  const colX=[18.7,116.6,299.2,313.6,377.6,445.7,469.8,493.6,560.9,580.5];
+  const heads=['CODICE ARTICOLO','D E S C R I Z I O N E','U.M.',"QUANTITA'",'PREZZO UNITARIO','SC.1%','SC.2%','IMPORTO NETTO','IVA'];
+  rect(18.7,269.2,561.8,358.1,null,6);
+  colX.forEach((cx,i)=>{ if(i>0) line(cx,269.2,cx,627.3,0.6); });
+  heads.forEach((h,i)=>text(h,(colX[i]+colX[i+1])/2,613.8,i===1?6.5:7,false,'center'));
+  line(18.7,610.2,580.5,610.2,0.6);
+  let y=601.8;
   const drawRow=(code,desc,price)=>{
-    const lines=wrap(desc,38);
-    if(code) text(code,30,y,8.5,true);
-    lines.forEach((l,i)=>text(l,104,y-i*11,8.5,true));
-    text('NR',307,y,8.5,true);
-    text('1,000',378,y,8.5,true,'right');
+    const lines=wrap(desc,31);
+    if(code) text(code,19.5,y,9,true);
+    lines.forEach((l,i)=>text(l,119,y-i*12,9,true));
+    text('NR',302.2,y,9,true);
+    text('1,000',374,y,9,true,'right');
     if(price!==null && price!==undefined){
-      text(d.fmt(price),442,y,8.5,true,'right');
-      text(d.fmt(price),542,y,8.5,true,'right');
+      text(d.fmt(price),441,y,9,true,'right');
+      text(d.fmt(price),556,y,9,true,'right');
     }
-    text('22',556,y,8.5,true,'center');
-    y-=Math.max(15,lines.length*11+4);
+    text('22',579.5,y,9,true,'right');
+    y-=Math.max(12,lines.length*12);
   };
   drawRow('',d.descrizione,d.tot);
-  if(d.selected.length){ text('DA RIPARARE CON',104,y,8.5,true); y-=15; }
+  if(d.selected.length){ text('DA RIPARARE CON',119,y,9,true); y-=12; }
   for(const p of d.selected) drawRow('RIP'+p.code,String(p.description||'').toUpperCase(),null);
-  y-=4;
-  text('TEMPI DI CONSEGNA 12/15 GG.LAV.',104,y,8.5,true);
-  y-=15;
+  text('TEMPI DI CONSEGNA 12/15 GG.LAV.',119,y,9,true);
   /* totali */
-  rect(28,98,177,104,null,6);
-  line(118,98,118,202,0.6); line(145,98,145,202,0.6);
-  text('IMPONIBILE',73,193,5.5,false,'center');
-  text('AL.IVA',131,193,5.5,false,'center');
-  text('IMPORTO IVA',175,193,5.5,false,'center');
-  text(d.fmt(d.tot),112,164,11,false,'right');
-  text('22',131,164,10,false,'center');
-  text(d.fmt(d.iva),199,164,11,false,'right');
-  text(d.fmt(d.tot),112,108,11,false,'right');
-  text('TOT',131,108,9,false,'center');
-  text(d.fmt(d.iva),199,108,11,false,'right');
-  cell(210,160,105,42,'TOTALE MERCE',d.fmt(d.tot),null,11);
-  cell(315,160,58,42,'% SCONTO','');
-  cell(373,160,82,42,'IMPORTO SCONTO','');
-  cell(455,160,112,42,'NETTO MERCE',d.fmt(d.tot),null,11);
-  cell(210,130,58,30,'BOLLI','');
-  cell(268,130,58,30,'SPESE INCASSO','');
-  cell(326,130,58,30,'','');
-  cell(384,130,82,30,'ABBUONO','');
-  cell(466,130,101,30,'ACCONTO','');
-  rect(210,98,178,32,TEAL,5);
-  text('TOTALE A PAGARE',299,121,6,true,'center');
-  text('EUR',222,106,10); text(d.fmt(d.totale),372,106,12,true,'right');
-  rect(389,98,178,32,TEAL,5);
-  text('TOTALE FATTURA',478,121,6,true,'center');
-  text('EUR',401,106,10); text(d.fmt(d.totale),551,106,12,true,'right');
-  rect(28,58,539,38,null,6); text('SCADENZE',32,88,5.5);
-  rect(28,34,539,24,null,5); text('NOTE',32,50,5.5);
-  text('Firma (per uso interno)',28,18,7.5); line(112,18,300,18,0.5);
-  text('Firma per accettazione merci',306,18,7.5); line(408,18,567,18,0.5);
+  rect(18,161.8,209.3,103.5,null,6);
+  line(112.3,161.8,112.3,265.3,0.6); line(147.2,161.8,147.2,265.3,0.6);
+  text('IMPONIBILE',65.2,259.8,5.5,false,'center');
+  text('AL.IVA',129.8,259.8,5.5,false,'center');
+  text('IMPORTO IVA',187.3,259.8,5.5,false,'center');
+  text(d.fmt(d.tot),97,239.8,11,false,'right');
+  text('22',129.8,239.8,10,false,'center');
+  text(d.fmt(d.iva),217,239.8,11,false,'right');
+  text(d.fmt(d.tot),97,167.8,11,false,'right');
+  text('TOT',129.8,167.8,9,false,'center');
+  text(d.fmt(d.iva),217,167.8,11,false,'right');
+  const tcell=(x,w,label,value=null)=>{
+    rect(x,232.3,w,33,null,4);
+    if(label) text(label,x+w/2,259.8,5.5,false,'center');
+    if(value!==null) text(value,x+w-18.6,239.8,11,false,'right');
+  };
+  tcell(227.3,98.3,'TOTALE MERCE',d.fmt(d.tot));
+  tcell(325.6,59.1,'% SCONTO');
+  tcell(384.7,91.1,'IMPORTO SCONTO');
+  tcell(475.8,104.7,'NETTO MERCE',d.fmt(d.tot));
+  const bcell=(x,w,label)=>{
+    rect(x,198.1,w,34.2,null,4);
+    if(label) text(label,x+w/2,223.8,5.5,false,'center');
+  };
+  bcell(227.3,72.2,'BOLLI'); bcell(299.5,69.9,'SPESE INCASSO'); bcell(369.4,67.5,''); bcell(436.9,64.4,'ABBUONO'); bcell(501.3,79.2,'ACCONTO');
+  rect(227.3,161.8,175,36.3,TEAL,5);
+  text('TOTALE A PAGARE',314.8,186.8,6,true,'center');
+  text('EUR',259,167.8,10); text(d.fmt(d.totale),361,167.8,12,true,'right');
+  rect(402.3,161.8,178.2,36.3,TEAL,5);
+  text('TOTALE FATTURA',491.4,186.8,6,true,'center');
+  text('EUR',433,167.8,10); text(d.fmt(d.totale),535,167.8,12,true,'right');
+  rect(18,111.5,562.5,45.3,null,6); text('SCADENZE',22,153.8,5.5);
+  rect(18,92.9,562.5,18.6,null,5); text('NOTE',22,104.8,5.5);
+  text('Firma (per uso interno)',18,67.8,8); line(91,68.4,296,68.4,0.5);
+  text('Firma per accettazione merci',298,67.8,8); line(370,68.4,573,68.4,0.5);
   const content=ops.join('\n');
   const enc=new TextEncoder();
   const parts=[]; const offsets=[]; let len=0;
@@ -1408,14 +1414,14 @@ function preventivoSchedaHtml(r){
     <td>${esc(p.description)}</td>
     <td>${esc(p.ore)}</td>
     <td>${esc(up(p.testo))}</td>
-    <td>${esc(p.prezzo)}</td>
+    <td>${esc(pvFmt(p.prezzo))}</td>
   </tr>`).join('');
   return `<div class="card"><h2>Preventivo</h2>
     <div class="tableWrap"><table class="phaseTable">
       <thead><tr><th>X</th><th>COD</th><th>Descrizione</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
       <tbody>${rowsHtml}</tbody>
     </table></div>
-    <div class="bar"><b>Totale preventivo: ${esc(money(tot))}</b>
+    <div class="bar"><b>Totale preventivo: ${esc(fmtEuro0(tot))}</b>
     <button class="btn ghost" type="button" id="pvPrint">Scarica scheda</button>
     <button class="btn orange" type="button" id="pvUnlock">Sblocca e modifica</button></div>
   </div>`;
@@ -1478,11 +1484,11 @@ function openPreventivo(id){
         <td>${esc(p.description)}</td>
         <td><input data-pf="ore" data-i="${i}" value="${esc(p.ore)}" inputmode="decimal"></td>
         <td><input data-pf="testo" data-i="${i}" value="${esc(up(p.testo))}"></td>
-        <td><input data-pf="prezzo" data-i="${i}" value="${esc(p.prezzo)}" inputmode="decimal"></td>
+        <td><input data-pf="prezzo" data-i="${i}" value="${esc(pvFmt(p.prezzo))}" inputmode="decimal"></td>
       </tr>`).join('')}</tbody>
     </table></div>
     <div class="bar">
-      <b>Totale preventivo: <span id="pvTotal">${esc(money(total))}</span></b>
+      <b>Totale preventivo: <span id="pvTotal">${esc(fmtEuro0(total))}</span></b>
       <button class="btn orange" id="pvSave">Salva preventivo</button>
       <button class="btn ghost" id="pvPdf">Scarica preventivo</button>
       <button class="btn ghost" id="pvBack">Indietro</button>
@@ -1495,31 +1501,33 @@ function openPreventivo(id){
     return {...p, checked:get('checked').checked, ore:get('ore').value.trim(),
       testo:up(get('testo').value), prezzo:get('prezzo').value.trim()};
   });
-  const refreshTotal = ()=>{ $('#pvTotal').textContent = money(phaseTotal(collect())); };
+  const refreshTotal = ()=>{ $('#pvTotal').textContent = fmtEuro0(phaseTotal(collect())); };
+  $$('[data-pf="prezzo"]').forEach(el=>el.addEventListener('blur', ()=>{ if(el.value.trim()) el.value = pvFmt(el.value); }));
   $$('[data-pf]').forEach(el=>el.addEventListener('input', refreshTotal));
   $$('[data-pf="checked"]').forEach(el=>el.addEventListener('change', refreshTotal));
   /* fumetto prezzo: alla X esce il campo importo vicino alla riga */
   const bubble = document.createElement('div');
-  bubble.style.cssText = 'position:fixed;z-index:90;background:#fff;border:2px solid var(--orange);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:10px;display:none;width:250px';
+  bubble.style.cssText = 'position:fixed;z-index:90;background:#fff;border:2px solid var(--orange);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:14px;display:none;width:276px';
   document.body.appendChild(bubble);
   let bubbleIdx = null;
   const closeBubble = ()=>{ bubble.style.display='none'; bubbleIdx = null; };
   const openBubble = (i, anchor)=>{
     bubbleIdx = i;
     const p = collect()[i];
-    bubble.innerHTML = `<div style="font-weight:800;margin-bottom:6px">RIP${esc(p.code)} — Prezzo €</div>
-      <div style="display:flex;gap:6px"><input id="pvBubbleInput" inputmode="decimal" value="${esc(p.prezzo)}" style="flex:1;font-size:18px;padding:8px;min-width:0">
-      <button class="btn orange" id="pvBubbleOk" type="button">OK</button>
-      <button class="btn ghost" id="pvBubbleNo" type="button">Annulla</button></div>`;
+    const n0 = parseMoney(p.prezzo);
+    bubble.innerHTML = `<div style="font-weight:800;margin-bottom:8px">RIP${esc(p.code)} — Prezzo €</div>
+      <div style="display:flex;gap:10px"><input id="pvBubbleInput" inputmode="decimal" value="${n0===null?'':n0.toLocaleString('it-IT')}" style="flex:1;font-size:18px;padding:8px;min-width:0">
+      <button class="btn orange" id="pvBubbleOk" type="button" style="min-width:72px">OK</button>
+      <button class="btn ghost" id="pvBubbleNo" type="button" style="min-width:72px">No</button></div>`;
     const rc = anchor.getBoundingClientRect();
     bubble.style.display = 'block';
-    bubble.style.left = Math.max(8, Math.min(rc.left, window.innerWidth - 258)) + 'px';
-    bubble.style.top = (rc.bottom + 100 > window.innerHeight ? Math.max(8, rc.top - 104) : rc.bottom + 8) + 'px';
+    bubble.style.left = Math.max(8, Math.min(rc.left, window.innerWidth - 284)) + 'px';
+    bubble.style.top = (rc.bottom + 108 > window.innerHeight ? Math.max(8, rc.top - 112) : rc.bottom + 8) + 'px';
     const inp = $('#pvBubbleInput');
     inp.focus(); inp.select();
     const apply = ()=>{
       const target = $(`[data-pf="prezzo"][data-i="${i}"]`);
-      if(target){ target.value = inp.value.trim(); target.dispatchEvent(new Event('input',{bubbles:true})); }
+      if(target){ target.value = pvFmt(inp.value); target.dispatchEvent(new Event('input',{bubbles:true})); }
       refreshTotal(); closeBubble();
     };
     $('#pvBubbleOk').onclick = apply;
