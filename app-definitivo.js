@@ -1667,7 +1667,7 @@ function openPreventivo(id){
     <div class="cliente" style="font-size:20px">${esc(up(r.cliente))}</div>
     <div>${esc(fmtDate(r.dataApertura||r.dataArrivo))} — ${esc(up(r.descrizione))} ${esc(up(r.modello))}</div>
     <div class="cassetto">${esc(up(r.cassetto))}</div>
-    <div class="tableWrap"><table class="phaseTable">
+    <div class="tableWrap"><table class="phaseTable pvEdit">
       <thead><tr><th>X</th><th>COD</th><th>Descrizione</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
       <tbody>${rows.map((p,i)=>`<tr>
         <td><input type="checkbox" data-pf="checked" data-i="${i}" ${p.checked?'checked':''} style="width:28px;height:28px"></td>
