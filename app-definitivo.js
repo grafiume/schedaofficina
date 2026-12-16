@@ -312,7 +312,9 @@ if(sideEl && menuTabEl){
   sideEl.addEventListener('pointerenter',e=>{ if(e.pointerType==='mouse') openMenu(); });
   sideEl.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') closeMenuDelayed(); });
   menuTabEl.addEventListener('pointerleave',e=>{ if(e.pointerType==='mouse') closeMenuDelayed(); });
-  menuTabEl.addEventListener('click',()=>sideEl.classList.toggle('open'));
+  let lastPointer='mouse';
+  menuTabEl.addEventListener('pointerdown',e=>{ lastPointer=e.pointerType; });
+  menuTabEl.addEventListener('click',()=>{ if(lastPointer!=='mouse') sideEl.classList.toggle('open'); });
   sideEl.querySelectorAll('.navBtn').forEach(b=>b.addEventListener('click',()=>sideEl.classList.remove('open')));
 }
 $('#viewerClose').onclick=ev=>{ ev.stopPropagation(); closeViewer(); };
