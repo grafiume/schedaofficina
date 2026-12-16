@@ -1682,7 +1682,7 @@ function openPreventivo(id){
       <b>Totale preventivo: <span id="pvTotal">${esc(fmtEuro0(total))}</span></b>
       <button class="btn orange" id="pvSave">Salva preventivo</button>
       <button class="btn ghost" id="pvPdf">Scarica preventivo</button>
-      <label class="btn ghost" style="margin:0">Leggi scheda cartacea (OCR)<input id="pvOcr" type="file" accept="image/*" hidden></label>
+      <label class="btn ghost" style="margin:0"><span id="pvOcrLabel">Leggi scheda cartacea (OCR)</span><input id="pvOcr" type="file" accept="image/*" hidden></label>
       <button class="btn ghost" id="pvBack">Indietro</button>
     </div>
     <div id="pvMsg"></div>
@@ -1700,7 +1700,8 @@ function openPreventivo(id){
   $('#pvOcr').addEventListener('change', async e=>{
     const file = e.target.files[0]; e.target.value='';
     if(!file) return;
-    const msg = $('#pvMsg'); msg.className=''; msg.textContent='Lettura scheda cartacea…';
+    const lbl = $('#pvOcrLabel'); const lbl0 = lbl.textContent;
+    lbl.textContent='Lettura in corso…';
     try{
       const image = await toDataUrl(file);
       const {data:{session:s}} = await sb.auth.getSession();
@@ -1735,10 +1736,8 @@ function openPreventivo(id){
         }
       }
       refreshTotal();
-      const nX = fasi.filter(f=>f.x).length;
-      msg.className='ok';
-      msg.textContent = `Scheda letta: ${nX} fasi con X${x.cliente ? ' — '+up(x.cliente) : ''}${totNote}. Controlla e premi Salva preventivo.`;
-    }catch(err){ msg.className='err'; msg.textContent='Lettura non riuscita: riprova con una foto più nitida.'; }
+      lbl.textContent = lbl0;
+    }catch(err){ lbl.textContent='Lettura non riuscita, riprova'; setTimeout(()=>{ lbl.textContent = lbl0; }, 3500); }
   });
   /* fumetto prezzo: alla X esce il campo importo vicino alla riga */
   const bubble = document.createElement('div');
