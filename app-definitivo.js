@@ -640,7 +640,7 @@ async function openScheda(id){
           const {error} = await sb.from('quotes').delete().eq('id', q.id);
           if(error) throw error;
         }
-        const {error:e2} = await sb.from('records').update({importoConcordato:null}).eq('id', String(r.id));
+        const {error:e2} = await sb.from('records').update({importoConcordato:null, dataScadenza:null}).eq('id', String(r.id));
         if(e2) throw e2;
         try{ localStorage.removeItem('ELIP_PHASE2_ROWS_'+r.id); }catch(e){}
         await loadData();
