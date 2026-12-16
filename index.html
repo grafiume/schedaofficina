@@ -135,7 +135,8 @@ table .thumbBlank{width:128px;height:96px}
     <button class="navBtn" data-nav="home">Home</button>
     <button class="navBtn" data-nav="ricerca">Ricerca</button>
     <button class="navBtn" data-nav="ocr">Ingresso OCR</button>
-    <button class="navBtn" data-nav="avanzamento">Avanzamento lavori</button>
+    <!-- SOSPESO 16/12/2026: Avanzamento lavori nascosto dal menu, codice e dati intatti
+    <button class="navBtn" data-nav="avanzamento">Avanzamento lavori</button> -->
     <button class="navBtn" data-nav="preventivo">Crea preventivo</button>
     <button class="navBtn" data-nav="elimina">Elimina scheda</button>
     <div class="spacer"></div>
@@ -146,7 +147,8 @@ table .thumbBlank{width:128px;height:96px}
     <button data-nav="home">Home</button>
     <button data-nav="ricerca">Ricerca</button>
     <button data-nav="ocr">OCR</button>
-    <button data-nav="avanzamento">Avanzamento</button>
+    <!-- SOSPESO 16/12/2026: Avanzamento nascosto dal menu, codice e dati intatti
+    <button data-nav="avanzamento">Avanzamento</button> -->
     <button data-nav="preventivo">Preventivo</button>
     <button data-nav="elimina">Elimina</button>
     <button id="logoutBtnM">Esci</button>
@@ -167,7 +169,7 @@ table .thumbBlank{width:128px;height:96px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config-definitivo.js"></script>
-<script src="app-definitivo.js?v=28"></script>
+<script src="app-definitivo.js?v=29"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js').catch(function(){});}
 </script>

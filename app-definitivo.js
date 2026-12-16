@@ -590,6 +590,7 @@ async function openScheda(id){
           }).join('')}
         </div>
       </div>
+      ${r ? preventivoSchedaHtml(r) : ''}
     </div>
     <div class="card"><h2>Anteprima immagine 4:3</h2>
       <div class="previewBox" id="previewBox"></div>
@@ -601,6 +602,8 @@ async function openScheda(id){
   </div></form>`;
   bindTopbar();
   bindClienteSuggest();
+  const pvUnlockBtn = $('#pvUnlock');
+  if(pvUnlockBtn) pvUnlockBtn.onclick = ()=>requireUnlock('Crea preventivo', ()=>openPreventivo(r.id));
   if(sessionStorage.getItem('ELIP_SCHEDA_CREATA')==='1'){
     sessionStorage.removeItem('ELIP_SCHEDA_CREATA');
     const modal=document.createElement('div');
@@ -1268,6 +1271,150 @@ function buildPreventivoPdf(d){
   return new Blob(parts,{type:'application/pdf'});
 }
 
+/* ---------- Stampa scheda riparazione (come il modulo cartaceo) ---------- */
+async function downloadSchedaPdf(r, rows){
+  const tot = phaseTotal(rows);
+  const fmt = v=>Number(v||0).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
+  let logo = null;
+  try{
+    const res = await fetch('logo-elip.jpg');
+    if(res.ok) logo = new Uint8Array(await res.arrayBuffer());
+  }catch(e){}
+  const blob = buildSchedaPdf({
+    cliente:up(r.cliente), telefono:up(r.telefono), data:fmtDate(r.dataApertura||r.dataArrivo),
+    descrizione:[up(r.descrizione), up(r.modello)].filter(Boolean).join(' '),
+    rows, tot, fmt, logo,
+    dataInvio:fmtDate(r.dataScadenza), dataConferma:fmtDate(r.dataAccettazione),
+  });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'scheda-riparazione-'+(up(r.cliente).replace(/[^A-Z0-9]+/g,'-')||'cliente')+'.pdf';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+}
+function buildSchedaPdf(d){
+  const ops = [];
+  const num = v=>Number(v).toFixed(2).replace(/\.?0+$/,'');
+  const txt = s=>String(s??'').replace(/€/g,'EUR').replace(/[’‘]/g,"'").replace(/[“”]/g,'"').replace(/[–—]/g,'-')
+    .replace(/\\/g,'\\\\').replace(/\(/g,'\\(').replace(/\)/g,'\\)')
+    .replace(/[^\x20-\x7E]/g,c=>'\\'+c.charCodeAt(0).toString(8).padStart(3,'0'));
+  const text = (s,x,y,size=9,bold=false,align='left')=>{
+    s = String(s??''); if(!s) return;
+    let tx = x; const w = s.length*size*(bold?0.58:0.52);
+    if(align==='center') tx = x-w/2; if(align==='right') tx = x-w;
+    ops.push(`BT /${bold?'F2':'F1'} ${size} Tf 0 0 0 rg ${num(tx)} ${num(y)} Td (${txt(s)}) Tj ET`);
+  };
+  const line = (x1,y1,x2,y2,w=0.7)=>ops.push(`${w} w 0 0 0 RG ${num(x1)} ${num(y1)} m ${num(x2)} ${num(y2)} l S`);
+  const rect = (x,y,w,h)=>ops.push(`0 0 0 RG 0.8 w ${num(x)} ${num(y)} ${num(w)} ${num(h)} re S`);
+  const wrap = (s,max)=>{
+    const words = String(s||'').split(/\s+/).filter(Boolean), out = []; let cur = '';
+    for(const w of words){
+      if((cur+' '+w).trim().length>max && cur){ out.push(cur); cur = w; }
+      else cur = (cur+' '+w).trim();
+      while(cur.length>max){ out.push(cur.slice(0,max)); cur = cur.slice(max); }
+    }
+    if(cur) out.push(cur);
+    return out.length?out:[''];
+  };
+  const field = (x,y,w,h,label,value,vsize=11)=>{
+    rect(x,y,w,h);
+    if(label) text(label, x+4, y+h-9, 6);
+    if(value) text(value, x+4, y+7, vsize, true);
+  };
+  /* intestazione */
+  if(d.logo) ops.push(`q 258 0 0 57 26 746 cm /Im1 Do Q`);
+  else { text('ELIP TAGLIENTE',28,775,24,true); text('MOTORI ELETTRICI',28,755,11,true); }
+  text('Via Conchia, 54/E - 70043 Monopoli (BA)', 567, 792, 6.5, false, 'right');
+  text('Tel. 080.777.090 - 080.887.67.56', 567, 783, 6.5, false, 'right');
+  text('e-mail: info@eliptagliente.it - Pec: eliptagliente@pec.it', 567, 774, 6.5, false, 'right');
+  text('Sdi: M5UXCR1 - Internet: www.eliptagliente.it', 567, 765, 6.5, false, 'right');
+  /* campi sopra */
+  field(28, 664, 302, 36, 'CLIENTE', d.cliente);
+  field(330, 664, 128, 36, 'TELEFONO', d.telefono);
+  field(458, 664, 109, 36, 'DATA', d.data);
+  field(28, 628, 430, 36, 'DESCRIZIONE/TIPO', d.descrizione);
+  field(458, 628, 109, 36, 'Q.TA', '1');
+  /* tabella lavori */
+  const cols = [28, 62, 276, 300, 342, 480, 567];
+  const heads = ['COD','DESCRIZIONE LAVORI','X','ORE','DESCRIZIONE/COD.','PREZZO'];
+  const topY = 628, headH = 22, rowH = 20;
+  const rowsY = topY-headH, bottomY = rowsY - d.rows.length*rowH;
+  rect(28, bottomY, 539, topY-bottomY);
+  line(28, rowsY, 567, rowsY, 0.8);
+  for(let i=1;i<cols.length-1;i++) line(cols[i], bottomY, cols[i], topY, 0.6);
+  heads.forEach((h,i)=>text(h, (cols[i]+cols[i+1])/2, rowsY+8, 6.5, false, 'center'));
+  d.rows.forEach((p,i)=>{
+    const yTop = rowsY - i*rowH, yBase = yTop-14;
+    if(i>0) line(28, yTop, 567, yTop, 0.5);
+    text(p.code, 31, yBase, 8.5, true);
+    wrap(p.description, 44).slice(0,2).forEach((l,j)=>text(l, 65, yTop-9-j*9, 8, false));
+    if(p.checked) text('X', (cols[2]+cols[3])/2, yTop-13, 11, true, 'center');
+    if(p.ore) text(String(p.ore), (cols[3]+cols[4])/2, yBase, 9, false, 'center');
+    wrap(up(p.testo), 30).slice(0,2).forEach((l,j)=>text(l, 345, yTop-9-j*9, 8, false));
+    const pr = parseMoney(p.prezzo);
+    if(pr!==null) text(d.fmt(pr), 564, yBase, 9, false, 'right');
+  });
+  /* fondo */
+  const yP = bottomY-34;
+  text('PREVENTIVO', 28, yP, 11, true);
+  text('EUR '+d.fmt(d.tot), 118, yP, 12, true);
+  line(112, yP-3, 300, yP-3, 0.6);
+  const yD = yP-34;
+  rect(28, yD-2, 9, 9);
+  text('INVIATO IN DATA', 42, yD, 9.5, true);
+  if(d.dataInvio) text(d.dataInvio, 140, yD, 10, true);
+  line(136, yD-3, 280, yD-3, 0.6);
+  rect(310, yD-2, 9, 9);
+  text('CONFERMATO IN DATA', 324, yD, 9.5, true);
+  if(d.dataConferma) text(d.dataConferma, 452, yD, 10, true);
+  line(448, yD-3, 567, yD-3, 0.6);
+  const content = ops.join('\n');
+  const enc = new TextEncoder();
+  const parts = []; const offsets = []; let len = 0;
+  const push = b=>{ const u = typeof b==='string'?enc.encode(b):b; parts.push(u); len += u.length; };
+  const obj = (n,body)=>{ offsets[n]=len; push(`${n} 0 obj\n`); if(typeof body==='string') push(body); else body(); push('\nendobj\n'); };
+  push('%PDF-1.4\n');
+  obj(1,'<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2,'<< /Type /Pages /Kids [3 0 R] /Count 1 >>');
+  obj(3,`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595.28 841.89] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> ${d.logo?'/XObject << /Im1 7 0 R >>':''} >> /Contents 4 0 R >>`);
+  obj(4,()=>{ push(`<< /Length ${enc.encode(content).length} >>\nstream\n`); push(content); push('\nendstream'); });
+  obj(5,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+  obj(6,'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+  let count = 7;
+  if(d.logo){
+    obj(7,()=>{ push(`<< /Type /XObject /Subtype /Image /Width 1536 /Height 337 /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${d.logo.length} >>\nstream\n`); push(d.logo); push('\nendstream'); });
+    count = 8;
+  }
+  const xref = len;
+  push(`xref\n0 ${count}\n0000000000 65535 f \n`);
+  for(let i=1;i<count;i++) push(String(offsets[i]).padStart(10,'0')+' 00000 n \n');
+  push(`trailer\n<< /Size ${count} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+  return new Blob(parts,{type:'application/pdf'});
+}
+
+/* ---------- Preventivo in scheda (visibile a tutti, modifica con password) ---------- */
+function preventivoSchedaHtml(r){
+  const b = phaseBlock(r.id);
+  if(!b || !b.rows.some(x=>x.checked)) return '';
+  const tot = phaseTotal(b.rows);
+  const rowsHtml = b.rows.map(p=>`<tr>
+    <td><b>RIP${esc(p.code)}</b></td>
+    <td>${esc(p.description)}</td>
+    <td style="text-align:center;font-weight:800">${p.checked?'X':''}</td>
+    <td>${esc(p.ore)}</td>
+    <td>${esc(up(p.testo))}</td>
+    <td>${esc(p.prezzo)}</td>
+  </tr>`).join('');
+  return `<div class="card"><h2>Preventivo</h2>
+    <div class="tableWrap"><table class="phaseTable">
+      <thead><tr><th>COD</th><th>Descrizione</th><th>X</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
+      <tbody>${rowsHtml}</tbody>
+    </table></div>
+    <div class="bar"><b>Totale preventivo: ${esc(money(tot))}</b>
+    <button class="btn orange" type="button" id="pvUnlock">Sblocca e modifica</button></div>
+  </div>`;
+}
+
 /* ---------- Crea preventivo (protetta da password) ---------- */
 let preventivoQ = '';
 function preventivoResults(){
@@ -1346,7 +1493,7 @@ function openPreventivo(id){
   $$('[data-pf]').forEach(el=>el.addEventListener('input', refreshTotal));
   $$('[data-pf="checked"]').forEach(el=>el.addEventListener('change', refreshTotal));
   $('#pvBack').onclick = renderPreventivo;
-  $('#pvPdf').onclick = ()=>downloadPreventivo(r, collect());
+  $('#pvPdf').onclick = ()=>downloadSchedaPdf(r, collect());
   $('#pvSave').onclick = async()=>{
     const msg = $('#pvMsg'); msg.className=''; msg.textContent='Salvataggio…';
     $('#pvSave').disabled = true;
@@ -1381,7 +1528,7 @@ function openPreventivo(id){
       await loadData();
       const modal = eliminaModal(`<div style="font-size:19px;font-weight:800;margin-bottom:14px">✓ Preventivo salvato</div>
         <button class="btn orange" id="pvOk" style="width:100%">OK</button>`);
-      $('#pvOk').onclick = ()=>{ modal.remove(); openAvanzamento(id); };
+      $('#pvOk').onclick = ()=>{ modal.remove(); openScheda(id); };
     }catch(e){ msg.className='err'; msg.textContent='Errore: '+(e.message||e); }
     finally{ $('#pvSave').disabled = false; }
   };
