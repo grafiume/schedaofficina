@@ -575,11 +575,11 @@ async function openScheda(id){
       </div></div>
       <div class="card importoBox"><h2>Importo concordato (€)${imp!==null?'<span class="pBadge">P</span>':''}</h2>
         <input id="f_importo" inputmode="decimal" value="${imp===null?'':String(imp).replace('.',',')}" ${locked?'disabled':''}>
-        ${r?'<div class="bar"><button class="btn orange" type="button" id="pvCreateBtn">Crea preventivo</button></div>':''}
       </div>
       <div class="bar">
         <button class="btn orange" type="submit" id="saveBtn">Salva scheda</button>
         <button class="btn ghost" type="button" id="cancelBtn">Annulla</button>
+        ${r?'<button class="btn yellow" type="button" id="pvCreateBtn">Crea preventivo</button>':''}
       </div>
       <div class="err" id="schedaErr"></div>
       <div class="card" id="mappaCassetti"><h2>Mappa cassetti</h2>
