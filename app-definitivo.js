@@ -638,12 +638,14 @@ async function openScheda(id){
   });
   const pvPrintBtn = $('#pvPrint');
   if(pvPrintBtn) pvPrintBtn.onclick = ()=>{ const b = phaseBlock(r.id); if(b) downloadSchedaPdf(r, b.rows); };
+  const pvClienteBtn = $('#pvCliente');
+  if(pvClienteBtn) pvClienteBtn.onclick = ()=>{ const b = phaseBlock(r.id); if(b) downloadPreventivo(r, b.rows); };
   const pvImg = $('#pvPreviewImg');
   if(pvImg){
     (async()=>{
       try{
         const b = phaseBlock(r.id); if(!b) return;
-        const blob = await preventivoPdfBlob(r, b.rows);
+        const blob = await schedaPdfBlob(r, b.rows);
         const url = await renderPdfFirstPage(blob);
         if(url){ pvImg.src = url; pvImg.style.display = 'block'; bindPreviewViewer(pvImg); }
       }catch(e){}
@@ -1349,7 +1351,7 @@ function buildPreventivoPdf(d){
 }
 
 /* ---------- Stampa scheda riparazione (come il modulo cartaceo) ---------- */
-async function downloadSchedaPdf(r, rows){
+async function schedaPdfBlob(r, rows){
   const tot = phaseTotal(rows);
   const fmt = v=>Number(v||0).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2});
   let logo = null;
@@ -1357,12 +1359,15 @@ async function downloadSchedaPdf(r, rows){
     const res = await fetch('logo-elip.jpg');
     if(res.ok) logo = new Uint8Array(await res.arrayBuffer());
   }catch(e){}
-  const blob = buildSchedaPdf({
+  return buildSchedaPdf({
     cliente:up(r.cliente), telefono:up(r.telefono), data:fmtDate(r.dataApertura||r.dataArrivo),
     descrizione:[up(r.descrizione), up(r.modello)].filter(Boolean).join(' '),
     rows, tot, fmt, logo,
     dataInvio:fmtDate(r.dataScadenza), dataConferma:fmtDate(r.dataAccettazione),
   });
+}
+async function downloadSchedaPdf(r, rows){
+  const blob = await schedaPdfBlob(r, rows);
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = 'scheda-riparazione-'+(up(r.cliente).replace(/[^A-Z0-9]+/g,'-')||'cliente')+'.pdf';
@@ -1478,6 +1483,7 @@ function preventivoSchedaHtml(r){
     <img id="pvPreviewImg" alt="" style="display:none;width:100%;cursor:pointer;border:1px solid var(--line);border-radius:8px">
     <div class="bar"><b style="font-size:19px">Totale preventivo: ${esc(money(tot))}</b>
     <button class="btn ghost" type="button" id="pvPrint">Scarica scheda</button>
+    <button class="btn ghost" type="button" id="pvCliente">Preventivo cliente</button>
     <button class="btn orange" type="button" id="pvUnlock">Sblocca e modifica</button>
     <button class="btn danger" type="button" id="pvDelete">Elimina preventivo</button></div>
   </div>`;
