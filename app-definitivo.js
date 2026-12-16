@@ -1682,7 +1682,7 @@ function openPreventivo(id){
       <b>Totale preventivo: <span id="pvTotal">${esc(fmtEuro0(total))}</span></b>
       <button class="btn orange" id="pvSave">Salva preventivo</button>
       <button class="btn ghost" id="pvPdf">Scarica preventivo</button>
-      <label class="btn ghost" style="margin:0"><span id="pvOcrLabel">Leggi scheda cartacea (OCR)</span><input id="pvOcr" type="file" accept="image/*" hidden></label>
+      <label class="btn ghost" style="margin:0"><span id="pvOcrLabel">OCR</span><input id="pvOcr" type="file" accept="image/*" hidden></label>
       <button class="btn ghost" id="pvBack">Indietro</button>
     </div>
     <div id="pvMsg"></div>
