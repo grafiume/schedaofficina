@@ -81,7 +81,7 @@ function parsePhase2(notes){
       const s = saved.find(r=>String(r.code)===code) || {};
       return { code, description, position:i, checked:!!s.checked,
         ore:s.ore??'', addetto:s.addetto??'', dataEntrata:s.dataEntrata??'',
-        dataUscita:s.dataUscita??'', prezzo:s.prezzo??'' };
+        dataUscita:s.dataUscita??'', prezzo:s.prezzo??'', testo:s.testo??'' };
     });
   }catch(e){ return null; }
 }
@@ -1268,6 +1268,125 @@ function buildPreventivoPdf(d){
   return new Blob(parts,{type:'application/pdf'});
 }
 
+/* ---------- Crea preventivo (protetta da password) ---------- */
+let preventivoQ = '';
+function preventivoResults(){
+  const q = norm(preventivoQ).split(/\s+/).filter(Boolean);
+  if(!q.length) return [];
+  return records.filter(r=>{
+    const hay = norm([r.cliente, r.descrizione].join(' '));
+    return q.every(t=>hay.includes(t));
+  });
+}
+function renderPreventivo(){
+  view = {name:'preventivo'}; saveView(); setNav('preventivo');
+  $('#main').innerHTML = topbar('Crea preventivo') + `
+  <div class="card">
+    <div class="field"><label>Cerca scheda</label><input id="pQ" value="${esc(preventivoQ)}" placeholder="Cliente, descrizione"></div>
+  </div>
+  <div id="preventivoResults"></div>`;
+  bindTopbar();
+  const draw = ()=>{
+    const list = preventivoResults();
+    $('#preventivoResults').innerHTML = !preventivoQ.trim() ? '' :
+      (!list.length ? '<div class="card">Nessuna scheda</div>' :
+      `<div class="card"><div class="tableWrap"><table>
+        <thead><tr><th>Foto</th><th>Cliente</th><th>Descrizione</th><th>Data apertura</th><th>Stato</th><th></th></tr></thead>
+        <tbody>${list.map(r=>`<tr>
+          <td>${thumbHtml(r)}</td>
+          <td><div class="cliente">${esc(up(r.cliente))}</div></td>
+          <td>${esc(up(r.descrizione))}</td>
+          <td>${esc(fmtDate(r.dataApertura||r.dataArrivo))}</td>
+          <td><span class="stato ${statoClass(r.statoPratica)}">${esc(r.statoPratica||'')}</span></td>
+          <td><button class="btn orange small" data-prev-scheda="${esc(r.id)}">Crea preventivo</button></td>
+        </tr>`).join('')}</tbody></table></div></div>`);
+    bindPhotoClicks($('#preventivoResults')); hydrateThumbs($('#preventivoResults'));
+    $$('[data-prev-scheda]').forEach(b=>b.onclick=()=>openPreventivo(b.dataset.prevScheda));
+  };
+  $('#pQ').addEventListener('input', e=>{ preventivoQ = e.target.value; draw(); });
+  draw();
+}
+function openPreventivo(id){
+  view = {name:'preventivo-scheda', id}; saveView(); setNav('preventivo');
+  const r = recById(id); if(!r){ renderPreventivo(); return; }
+  const b = phaseBlock(id);
+  const rows = b ? b.rows : FASI.map(([code,description],i)=>({code,description,position:i,checked:false,ore:'',addetto:'',dataEntrata:'',dataUscita:'',prezzo:'',testo:''}));
+  const total = phaseTotal(rows);
+  $('#main').innerHTML = topbar('Crea preventivo') + `
+  <div class="card">
+    <div class="cliente" style="font-size:20px">${esc(up(r.cliente))}</div>
+    <div>${esc(fmtDate(r.dataApertura||r.dataArrivo))} — ${esc(up(r.descrizione))} ${esc(up(r.modello))}</div>
+    <div class="cassetto">${esc(up(r.cassetto))}</div>
+    <div class="tableWrap"><table class="phaseTable">
+      <thead><tr><th>COD</th><th>Descrizione</th><th>X</th><th>Ore</th><th>Testo libero</th><th>Prezzo</th></tr></thead>
+      <tbody>${rows.map((p,i)=>`<tr>
+        <td><b>RIP${esc(p.code)}</b></td>
+        <td>${esc(p.description)}</td>
+        <td><input type="checkbox" data-pf="checked" data-i="${i}" ${p.checked?'checked':''} style="width:28px;height:28px"></td>
+        <td><input data-pf="ore" data-i="${i}" value="${esc(p.ore)}" inputmode="decimal"></td>
+        <td><input data-pf="testo" data-i="${i}" value="${esc(up(p.testo))}"></td>
+        <td><input data-pf="prezzo" data-i="${i}" value="${esc(p.prezzo)}" inputmode="decimal"></td>
+      </tr>`).join('')}</tbody>
+    </table></div>
+    <div class="bar">
+      <b>Totale preventivo: <span id="pvTotal">${esc(money(total))}</span></b>
+      <button class="btn orange" id="pvSave">Salva preventivo</button>
+      <button class="btn ghost" id="pvPdf">Scarica preventivo</button>
+      <button class="btn ghost" id="pvBack">Indietro</button>
+    </div>
+    <div id="pvMsg"></div>
+  </div>`;
+  bindTopbar();
+  const collect = ()=>rows.map((p,i)=>{
+    const get = f=>$(`[data-pf="${f}"][data-i="${i}"]`);
+    return {...p, checked:get('checked').checked, ore:get('ore').value.trim(),
+      testo:up(get('testo').value), prezzo:get('prezzo').value.trim()};
+  });
+  const refreshTotal = ()=>{ $('#pvTotal').textContent = money(phaseTotal(collect())); };
+  $$('[data-pf]').forEach(el=>el.addEventListener('input', refreshTotal));
+  $$('[data-pf="checked"]').forEach(el=>el.addEventListener('change', refreshTotal));
+  $('#pvBack').onclick = renderPreventivo;
+  $('#pvPdf').onclick = ()=>downloadPreventivo(r, collect());
+  $('#pvSave').onclick = async()=>{
+    const msg = $('#pvMsg'); msg.className=''; msg.textContent='Salvataggio…';
+    $('#pvSave').disabled = true;
+    try{
+      const newRows = collect();
+      const tot = phaseTotal(newRows);
+      const existing = (quotesByRecord.get(id)||[]);
+      let quote = existing.find(q=>String(q.notes||'').includes('ELIP_PHASE2')) || existing[0] || null;
+      const vat = Math.round(tot*22)/100;
+      if(!quote){
+        const {data,error} = await sb.from('quotes').insert({
+          record_id:String(id), status:'BOZZA', notes:phase2Notes('', newRows),
+          subtotal_ex_vat:tot, vat_rate:22, vat_total:vat, grand_total:tot+vat, progress_percent:0,
+        }).select('*').single();
+        if(error) throw error; quote = data;
+      }else{
+        const {error} = await sb.from('quotes').update({
+          notes:phase2Notes(quote.notes, newRows),
+          subtotal_ex_vat:tot, vat_rate:22, vat_total:vat, grand_total:tot+vat,
+        }).eq('id', quote.id);
+        if(error) throw error;
+      }
+      const upd = {importoConcordato:tot};
+      if(tot>0 || newRows.some(x=>x.checked)){
+        if(!r.dataAccettazione) upd.dataAccettazione = today();
+        if(!r.dataScadenza) upd.dataScadenza = today();
+      }
+      const {error:e2} = await sb.from('records').update(upd).eq('id', String(id));
+      if(e2) throw e2;
+      try{ localStorage.setItem('ELIP_PHASE2_ROWS_'+id,
+        btoa(unescape(encodeURIComponent(JSON.stringify({rows:newRows, savedAt:new Date().toISOString()}))))); }catch(e){}
+      await loadData();
+      const modal = eliminaModal(`<div style="font-size:19px;font-weight:800;margin-bottom:14px">✓ Preventivo salvato</div>
+        <button class="btn orange" id="pvOk" style="width:100%">OK</button>`);
+      $('#pvOk').onclick = ()=>{ modal.remove(); openAvanzamento(id); };
+    }catch(e){ msg.className='err'; msg.textContent='Errore: '+(e.message||e); }
+    finally{ $('#pvSave').disabled = false; }
+  };
+}
+
 /* ---------- Elimina scheda (protetta da password) ---------- */
 let eliminaQ = '';
 function eliminaResults(){
@@ -1382,6 +1501,7 @@ function navigate(name){
   else if(name==='ricerca') renderRicerca();
   else if(name==='ocr') requireUnlock('Ingresso OCR', renderOcr);
   else if(name==='avanzamento') requireUnlock('Avanzamento lavori', renderAvanzamento);
+  else if(name==='preventivo') requireUnlock('Crea preventivo', renderPreventivo);
   else if(name==='elimina') requireUnlock('Elimina scheda', renderElimina);
 }
 $$('[data-nav]').forEach(b=>b.onclick=()=>navigate(b.dataset.nav));
@@ -1414,8 +1534,10 @@ async function boot(){
   else if(view.name==='ricerca') renderRicerca();
   else if(view.name==='ocr') navigate('ocr');
   else if(view.name==='avanzamento') navigate('avanzamento');
+  else if(view.name==='preventivo') navigate('preventivo');
   else if(view.name==='elimina') navigate('elimina');
   else if(view.name==='avanzamento-scheda' && view.id) requireUnlock('Avanzamento lavori',()=>openAvanzamento(view.id));
+  else if(view.name==='preventivo-scheda' && view.id) requireUnlock('Crea preventivo',()=>openPreventivo(view.id));
   else renderHome();
 }
 boot();
