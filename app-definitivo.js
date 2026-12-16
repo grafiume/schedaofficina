@@ -592,7 +592,7 @@ async function openScheda(id){
       </div>
       ${r ? preventivoSchedaHtml(r) : ''}
     </div>
-    <div class="card"><h2>Anteprima immagine 4:3</h2>
+    <div class="card photoCard"><h2>Anteprima immagine 4:3</h2>
       <div class="previewBox" id="previewBox"></div>
       <div class="bar">
         <label class="btn" style="margin:0">Aggiungi foto<input id="photoInput" type="file" accept="image/*" multiple hidden></label>

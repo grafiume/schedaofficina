@@ -114,6 +114,11 @@ table .thumbBlank{width:128px;height:96px}
  table{min-width:760px}.cassetto{font-size:26px}
  input,select,textarea{width:100%}
 }
+@media(max-width:900px) and (orientation:portrait){
+ .schedaGrid{display:flex;flex-direction:column}
+ .schedaGrid>*{width:100%}
+ .photoCard{order:-1}
+}
 @media print{.sidebar,.bottomNav,.topbar .btn{display:none!important}.main{margin:0}}
 </style>
 </head>
@@ -169,7 +174,7 @@ table .thumbBlank{width:128px;height:96px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config-definitivo.js"></script>
-<script src="app-definitivo.js?v=32"></script>
+<script src="app-definitivo.js?v=33"></script>
 <script>
 if('serviceWorker' in navigator){navigator.serviceWorker.register('service-worker.js').catch(function(){});}
 </script>
