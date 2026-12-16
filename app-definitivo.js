@@ -575,6 +575,7 @@ async function openScheda(id){
       </div></div>
       <div class="card importoBox"><h2>Importo concordato (€)${imp!==null?'<span class="pBadge">P</span>':''}</h2>
         <input id="f_importo" inputmode="decimal" value="${imp===null?'':String(imp).replace('.',',')}" ${locked?'disabled':''}>
+        ${r?'<div class="bar"><button class="btn orange" type="button" id="pvCreateBtn">Crea preventivo</button></div>':''}
       </div>
       <div class="bar">
         <button class="btn orange" type="submit" id="saveBtn">Salva scheda</button>
@@ -604,6 +605,8 @@ async function openScheda(id){
   bindClienteSuggest();
   const pvUnlockBtn = $('#pvUnlock');
   if(pvUnlockBtn) pvUnlockBtn.onclick = ()=>requireUnlock('Crea preventivo', ()=>openPreventivo(r.id));
+  const pvCreateBtn = $('#pvCreateBtn');
+  if(pvCreateBtn) pvCreateBtn.onclick = ()=>requireUnlock('Crea preventivo', ()=>openPreventivo(r.id));
   const pvPrintBtn = $('#pvPrint');
   if(pvPrintBtn) pvPrintBtn.onclick = ()=>{ const b = phaseBlock(r.id); if(b) downloadSchedaPdf(r, b.rows); };
   if(sessionStorage.getItem('ELIP_SCHEDA_CREATA')==='1'){
@@ -1495,9 +1498,42 @@ function openPreventivo(id){
   const refreshTotal = ()=>{ $('#pvTotal').textContent = money(phaseTotal(collect())); };
   $$('[data-pf]').forEach(el=>el.addEventListener('input', refreshTotal));
   $$('[data-pf="checked"]').forEach(el=>el.addEventListener('change', refreshTotal));
-  $('#pvBack').onclick = renderPreventivo;
+  /* fumetto prezzo: alla X esce il campo importo vicino alla riga */
+  const bubble = document.createElement('div');
+  bubble.style.cssText = 'position:fixed;z-index:90;background:#fff;border:2px solid var(--orange);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:10px;display:none;width:250px';
+  document.body.appendChild(bubble);
+  let bubbleIdx = null;
+  const closeBubble = ()=>{ bubble.style.display='none'; bubbleIdx = null; };
+  const openBubble = (i, anchor)=>{
+    bubbleIdx = i;
+    const p = collect()[i];
+    bubble.innerHTML = `<div style="font-weight:800;margin-bottom:6px">RIP${esc(p.code)} — Prezzo €</div>
+      <div style="display:flex;gap:6px"><input id="pvBubbleInput" inputmode="decimal" value="${esc(p.prezzo)}" style="flex:1;font-size:18px;padding:8px;min-width:0">
+      <button class="btn orange" id="pvBubbleOk" type="button">OK</button>
+      <button class="btn ghost" id="pvBubbleNo" type="button">Annulla</button></div>`;
+    const rc = anchor.getBoundingClientRect();
+    bubble.style.display = 'block';
+    bubble.style.left = Math.max(8, Math.min(rc.left, window.innerWidth - 258)) + 'px';
+    bubble.style.top = (rc.bottom + 100 > window.innerHeight ? Math.max(8, rc.top - 104) : rc.bottom + 8) + 'px';
+    const inp = $('#pvBubbleInput');
+    inp.focus(); inp.select();
+    const apply = ()=>{
+      const target = $(`[data-pf="prezzo"][data-i="${i}"]`);
+      if(target){ target.value = inp.value.trim(); target.dispatchEvent(new Event('input',{bubbles:true})); }
+      refreshTotal(); closeBubble();
+    };
+    $('#pvBubbleOk').onclick = apply;
+    $('#pvBubbleNo').onclick = closeBubble;
+    inp.onkeydown = e=>{ if(e.key==='Enter'){ e.preventDefault(); apply(); } if(e.key==='Escape') closeBubble(); };
+  };
+  $$('[data-pf="checked"]').forEach(el=>el.addEventListener('change', ()=>{
+    const i = Number(el.dataset.i);
+    if(el.checked) openBubble(i, el); else if(bubbleIdx===i) closeBubble();
+  }));
+  $('#pvBack').onclick = ()=>{ bubble.remove(); renderPreventivo(); };
   $('#pvPdf').onclick = ()=>downloadPreventivo(r, collect());
   $('#pvSave').onclick = async()=>{
+    bubble.remove();
     const msg = $('#pvMsg'); msg.className=''; msg.textContent='Salvataggio…';
     $('#pvSave').disabled = true;
     try{
