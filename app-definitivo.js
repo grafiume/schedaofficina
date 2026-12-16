@@ -1270,11 +1270,16 @@ function buildPreventivoPdf(d){
   const heads=['CODICE ARTICOLO','D E S C R I Z I O N E','U.M.',"QUANTITA'",'PREZZO UNITARIO','SC.1%','SC.2%','IMPORTO NETTO','IVA'];
   rect(18.7,269.2,561.8,358.1,null,6);
   colX.forEach((cx,i)=>{ if(i>0) line(cx,269.2,cx,627.3,0.6); });
-  heads.forEach((h,i)=>text(h,(colX[i]+colX[i+1])/2,613.8,i===1?6.5:7,false,'center'));
+  const fitText=(s,cx,y,size,maxW)=>{
+    let sz=size;
+    while(sz>5 && s.length*sz*0.62>maxW) sz-=0.5;
+    text(s,cx,y,sz,false,'center');
+  };
+  heads.forEach((h,i)=>fitText(h,(colX[i]+colX[i+1])/2,613.8,i===1?6.5:7,colX[i+1]-colX[i]-4));
   line(18.7,610.2,580.5,610.2,0.6);
   let y=601.8;
   const drawRow=(code,desc,price)=>{
-    const lines=wrap(desc,31);
+    const lines=wrap(desc,29);
     if(code) text(code,19.5,y,9,true);
     lines.forEach((l,i)=>text(l,119,y-i*12,9,true));
     text('NR',302.2,y,9,true);
@@ -1324,8 +1329,8 @@ function buildPreventivoPdf(d){
   text('EUR',433,167.8,10); text(d.fmt(d.totale),535,167.8,12,true,'right');
   rect(18,111.5,562.5,45.3,null,6); text('SCADENZE',22,153.8,5.5);
   rect(18,92.9,562.5,18.6,null,5); text('NOTE',22,104.8,5.5);
-  text('Firma (per uso interno)',18,67.8,8); line(91,68.4,296,68.4,0.5);
-  text('Firma per accettazione merci',298,67.8,8); line(370,68.4,573,68.4,0.5);
+  text('Firma (per uso interno)',18,67.8,6); line(91,68.4,296,68.4,0.5);
+  text('Firma per accettazione merci',282,67.8,6); line(370,68.4,573,68.4,0.5);
   const content=ops.join('\n');
   const enc=new TextEncoder();
   const parts=[]; const offsets=[]; let len=0;
@@ -1398,6 +1403,18 @@ function buildSchedaPdf(d){
     if(cur) out.push(cur);
     return out.length?out:[''];
   };
+  const wrapW = (s,maxW,size)=>{
+    const cw = size*0.62;
+    const words = String(s||'').split(/\s+/).filter(Boolean), out = []; let cur = '';
+    const fits = t=>t.length*cw<=maxW;
+    for(const w of words){
+      const t = cur?cur+' '+w:w;
+      if(fits(t)||!cur) cur = t; else { out.push(cur); cur = w; }
+      while(!fits(cur) && cur.length>1){ const n = Math.max(1, Math.floor(maxW/cw)); out.push(cur.slice(0,n)); cur = cur.slice(n); }
+    }
+    if(cur) out.push(cur);
+    return out.length?out:[''];
+  };
   const field = (x,y,w,h,label,value,vsize=11)=>{
     rect(x,y,w,h);
     if(label) text(label, x+4, y+h-9, 6);
@@ -1429,10 +1446,10 @@ function buildSchedaPdf(d){
     const yTop = rowsY - i*rowH, yBase = yTop-14;
     if(i>0) line(28, yTop, 567, yTop, 0.5);
     text(p.code, 31, yBase, 8.5, true);
-    wrap(p.description, 44).slice(0,2).forEach((l,j)=>text(l, 65, yTop-9-j*9, 8, false));
+    wrapW(p.description, 203, 8).slice(0,2).forEach((l,j)=>text(l, 65, yTop-9-j*9, 8, false));
     if(p.checked) text('X', (cols[2]+cols[3])/2, yTop-13, 11, true, 'center');
     if(p.ore) text(String(p.ore), (cols[3]+cols[4])/2, yBase, 9, false, 'center');
-    wrap(up(p.testo), 30).slice(0,2).forEach((l,j)=>text(l, 345, yTop-9-j*9, 8, false));
+    wrapW(up(p.testo), 128, 8).slice(0,2).forEach((l,j)=>text(l, 345, yTop-9-j*9, 8, false));
     const pr = parseMoney(p.prezzo);
     if(pr!==null) text(d.fmt(pr), 564, yBase, 9, false, 'right');
   });
