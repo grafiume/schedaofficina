@@ -1682,6 +1682,7 @@ function openPreventivo(id){
       <b>Totale preventivo: <span id="pvTotal">${esc(fmtEuro0(total))}</span></b>
       <button class="btn orange" id="pvSave">Salva preventivo</button>
       <button class="btn ghost" id="pvPdf">Scarica preventivo</button>
+      <label class="btn ghost" style="margin:0">Leggi scheda cartacea (OCR)<input id="pvOcr" type="file" accept="image/*" hidden></label>
       <button class="btn ghost" id="pvBack">Indietro</button>
     </div>
     <div id="pvMsg"></div>
@@ -1696,6 +1697,49 @@ function openPreventivo(id){
   $$('[data-pf="prezzo"]').forEach(el=>el.addEventListener('blur', ()=>{ if(el.value.trim()) el.value = pvFmt(el.value); }));
   $$('[data-pf]').forEach(el=>el.addEventListener('input', refreshTotal));
   $$('[data-pf="checked"]').forEach(el=>el.addEventListener('change', refreshTotal));
+  $('#pvOcr').addEventListener('change', async e=>{
+    const file = e.target.files[0]; e.target.value='';
+    if(!file) return;
+    const msg = $('#pvMsg'); msg.className=''; msg.textContent='Lettura scheda cartacea…';
+    try{
+      const image = await toDataUrl(file);
+      const {data:{session:s}} = await sb.auth.getSession();
+      const headers = {'Content-Type':'application/json','apikey':window.SUPABASE_ANON_KEY,'Authorization':'Bearer '+(s?s.access_token:'')};
+      const ctl = new AbortController(); const timer = setTimeout(()=>ctl.abort(), 45000);
+      const res = await fetch(window.SUPABASE_URL+'/functions/v1/officina-scheda-ocr', {method:'POST', headers, body:JSON.stringify({image}), signal:ctl.signal}).finally(()=>clearTimeout(timer));
+      const j = await res.json();
+      const x = (j && j.data) || {};
+      const fasi = Array.isArray(x.fasi) ? x.fasi : [];
+      if(!fasi.length && !x.totale) throw new Error('vuoto');
+      const setF = (i,f,v)=>{ const el = $(`[data-pf="${f}"][data-i="${i}"]`); if(el) el.value = v; };
+      const idxOf = cod=>rows.findIndex(r=>r.code===String(cod||'').toUpperCase());
+      let anyPrice = false;
+      fasi.forEach(f=>{ if(parseMoney(f.prezzo)!==null) anyPrice = true; });
+      fasi.forEach(f=>{
+        const i = idxOf(f.cod); if(i<0) return;
+        const chk = $(`[data-pf="checked"][data-i="${i}"]`);
+        if(chk && f.x) chk.checked = true;
+        if(f.ore) setF(i,'ore',f.ore);
+        if(f.testo) setF(i,'testo',f.testo);
+        if(f.prezzo) setF(i,'prezzo',pvFmt(f.prezzo));
+      });
+      let totNote = '';
+      const tot = parseMoney(x.totale);
+      if(tot!==null && tot>0 && !anyPrice){
+        const checkedIdx = fasi.filter(f=>f.x).map(f=>idxOf(f.cod)).filter(i=>i>=0);
+        const target = checkedIdx.length ? Math.max(...checkedIdx) : idxOf('16');
+        if(target>=0){
+          const chk = $(`[data-pf="checked"][data-i="${target}"]`); if(chk) chk.checked = true;
+          setF(target,'prezzo',fmtEuro0(tot));
+          totNote = ` — totale ${fmtEuro0(tot)} messo su RIP${rows[target].code}`;
+        }
+      }
+      refreshTotal();
+      const nX = fasi.filter(f=>f.x).length;
+      msg.className='ok';
+      msg.textContent = `Scheda letta: ${nX} fasi con X${x.cliente ? ' — '+up(x.cliente) : ''}${totNote}. Controlla e premi Salva preventivo.`;
+    }catch(err){ msg.className='err'; msg.textContent='Lettura non riuscita: riprova con una foto più nitida.'; }
+  });
   /* fumetto prezzo: alla X esce il campo importo vicino alla riga */
   const bubble = document.createElement('div');
   bubble.style.cssText = 'position:fixed;z-index:90;background:#fff;border:2px solid var(--orange);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);padding:14px;display:none;width:276px';
