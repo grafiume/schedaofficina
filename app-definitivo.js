@@ -609,6 +609,33 @@ async function openScheda(id){
   if(pvUnlockBtn) pvUnlockBtn.onclick = ()=>requireUnlock('Crea preventivo', ()=>openPreventivo(r.id));
   const pvCreateBtn = $('#pvCreateBtn');
   if(pvCreateBtn) pvCreateBtn.onclick = ()=>requireUnlock('Crea preventivo', ()=>openPreventivo(r.id));
+  const pvDeleteBtn = $('#pvDelete');
+  if(pvDeleteBtn) pvDeleteBtn.onclick = ()=>requireUnlock('Elimina preventivo', ()=>{
+    const modal = eliminaModal(`<div style="font-size:19px;font-weight:800;margin-bottom:14px">Eliminare il preventivo di ${esc(up(r.cliente))}?</div>
+      <div class="bar"><button class="btn ghost" id="pvDelNo" style="flex:1">Annulla</button>
+      <button class="btn danger" id="pvDelYes" style="flex:1">Elimina</button></div>`);
+    $('#pvDelNo').onclick = ()=>modal.remove();
+    $('#pvDelYes').onclick = async()=>{
+      const yesBtn = $('#pvDelYes'); yesBtn.disabled = true;
+      try{
+        const {data:qs, error:e0} = await sb.from('quotes').select('id,notes').eq('record_id', String(r.id));
+        if(e0) throw e0;
+        for(const q of (qs||[]).filter(q=>String(q.notes||'').includes('ELIP_PHASE2'))){
+          await sb.from('quote_items').delete().eq('quote_id', q.id);
+          const {error} = await sb.from('quotes').delete().eq('id', q.id);
+          if(error) throw error;
+        }
+        const {error:e2} = await sb.from('records').update({importoConcordato:null}).eq('id', String(r.id));
+        if(e2) throw e2;
+        try{ localStorage.removeItem('ELIP_PHASE2_ROWS_'+r.id); }catch(e){}
+        await loadData();
+        modal.remove();
+        const m2 = eliminaModal(`<div style="font-size:19px;font-weight:800;margin-bottom:14px">✓ Preventivo eliminato</div>
+          <button class="btn orange" id="pvDelOk" style="width:100%">OK</button>`);
+        $('#pvDelOk').onclick = ()=>{ m2.remove(); openScheda(r.id); };
+      }catch(e){ yesBtn.disabled = false; yesBtn.textContent = 'Errore — riprova'; }
+    };
+  });
   const pvPrintBtn = $('#pvPrint');
   if(pvPrintBtn) pvPrintBtn.onclick = ()=>{ const b = phaseBlock(r.id); if(b) downloadSchedaPdf(r, b.rows); };
   if(sessionStorage.getItem('ELIP_SCHEDA_CREATA')==='1'){
@@ -1423,7 +1450,8 @@ function preventivoSchedaHtml(r){
     </table></div>
     <div class="bar"><b>Totale preventivo: ${esc(fmtEuro0(tot))}</b>
     <button class="btn ghost" type="button" id="pvPrint">Scarica scheda</button>
-    <button class="btn orange" type="button" id="pvUnlock">Sblocca e modifica</button></div>
+    <button class="btn orange" type="button" id="pvUnlock">Sblocca e modifica</button>
+    <button class="btn danger" type="button" id="pvDelete">Elimina preventivo</button></div>
   </div>`;
 }
 
