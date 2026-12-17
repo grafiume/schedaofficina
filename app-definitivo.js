@@ -1642,14 +1642,14 @@ function renderPreventivo(){
       (!list.length ? '<div class="card">Nessuna scheda</div>' :
       `<div class="card"><div class="tableWrap"><table>
         <thead><tr><th>Foto</th><th>Cliente</th><th>Descrizione</th><th>Data apertura</th><th>Stato</th><th></th></tr></thead>
-        <tbody>${list.map(r=>`<tr>
+        <tbody>${list.map(r=>{ const hp = hasPreventivo(r.id); return `<tr>
           <td>${thumbHtml(r)}</td>
-          <td><div class="cliente">${esc(up(r.cliente))}</div></td>
+          <td><div class="cliente">${esc(up(r.cliente))}${hp?'<span class="pBadge">P</span>':''}</div></td>
           <td>${esc(up(r.descrizione))}</td>
           <td>${esc(fmtDate(r.dataApertura||r.dataArrivo))}</td>
           <td><span class="stato ${statoClass(r.statoPratica)}">${esc(r.statoPratica||'')}</span></td>
-          <td><button class="btn orange small" data-prev-scheda="${esc(r.id)}">Crea preventivo</button></td>
-        </tr>`).join('')}</tbody></table></div></div>`);
+          <td><button class="btn orange small" data-prev-scheda="${esc(r.id)}">${hp?'Apri preventivo':'Crea preventivo'}</button></td>
+        </tr>`; }).join('')}</tbody></table></div></div>`);
     bindPhotoClicks($('#preventivoResults')); hydrateThumbs($('#preventivoResults'));
     $$('[data-prev-scheda]').forEach(b=>b.onclick=()=>openPreventivo(b.dataset.prevScheda));
   };
